@@ -1,89 +1,43 @@
 # File Formats
 
-Implementation plan and build state live under `.plan/impl/`, alongside the spec. This means a project's planner and builder state are co-located in `.plan/`.
+`project-build` reads from three planning artifact directories and writes build state into a fourth. This file documents what `project-build` writes; the other skills document what they produce.
 
 ## Directory layout
 
 ```
-.plan/                       # spec lives at this level (from recursive-planner)
-  ...                        # planner artifacts
-  impl/
-    overview.md              # high-level impl plan summary
-    status.md                # current build status, regenerated as needed
-    modules.md               # module layout: components, responsibilities, dep graph
-    approved                 # empty marker file written when user approves the impl plan
+.plan/                       # spec from project-spec — read only
+  ...                        # spec node tree, decisions.md, etc.
+  impl/                      # impl plan from project-plan
+    overview.md              # — read only
+    modules.md               # — read only
+    approved                 # — read only (must exist before build)
     work_items/
-      pending/               # work items not yet started, dependencies may or may not be met
-      in_progress/           # at most one at a time (usually); halted items also live here
+      pending/               # work items not yet started — moved out as work begins
+      in_progress/           # work items being built; halted items also live here
       complete/              # finished work items
     abandoned/               # abandoned work items, preserved with reason
     build_log.md             # append-only chronological log of build events
+    status.md                # current build state, regenerated as needed
+  tests/                     # test plan from project-tests — read only
+    strategy.md
+    approved
+    work_items/<id>.md       # per-work-item test plan, read before building each item
+    suites/<id>.md           # cross-cutting suites
 ```
 
-The `approved` marker is the gate between Phase 1 and Phase 2. If absent, builder is in Phase 1. If present, builder is in Phase 2. Deleting it intentionally (e.g., for a major impl plan revision) drops back to Phase 1.
+`project-build` writes to: `impl/work_items/<status>/`, `impl/abandoned/`, `impl/build_log.md`, `impl/status.md`. It also moves the work item file between `pending/`, `in_progress/`, and `complete/` as state changes, and appends sections (halt log, completion notes, findings) to the work item file during the build.
 
-## `overview.md`
+`project-build` reads from but does not write to: `.plan/` (spec), `.plan/impl/overview.md`, `.plan/impl/modules.md`, `.plan/tests/`. The one exception is small spec gaps handled inline — those write to `.plan/nodes/.../questions/` using the spec format. See `spec-gaps.md`.
 
-```markdown
----
-created: <ISO date>
-updated: <ISO date>
-spec_root: <root-node-id>
----
-
-# Implementation Plan: <project name>
-
-## Approach
-
-<Two or three paragraphs on how we're going to build this. Build order at a high level, key strategic decisions about how the impl is organized. References specific spec decisions where relevant.>
-
-## Modules
-
-<One-line summary per module. Full detail in modules.md.>
-
-- `<module-id>` — <one-line>
-
-## Build phases
-
-<If the build has natural phases — e.g., "first scaffold the data layer, then the service layer, then UI" — list them here. If it's just one continuous build, say so.>
-
-## Open concerns
-
-<Things you're worried about, areas where the plan feels weak, things to watch for during build.>
-```
-
-## `modules.md`
-
-```markdown
----
-updated: <ISO date>
----
-
-# Modules
-
-## `<module-id>`
-
-**Responsibility:** <one paragraph>
-**Implements spec nodes:** `<node-id>`, `<node-id>`
-**Depends on modules:** `<module-id>`, `<module-id>`
-**Path in repo:** `<expected directory or file glob>`
-
-### Notes
-
-<Anything specific about this module — design pattern choices, libraries, constraints inherited from spec.>
-
----
-
-(repeat per module)
-```
-
-## Work item file
+## Work item file (build-time additions)
 
 Path: `impl/work_items/<status>/<work-item-id>.md`
 
-Work item id format: `<NNNN>-<slug>`, e.g. `0007-auth-login-handler`.
+The work item file already exists from `project-plan` with frontmatter, "What this builds", "Test strategy sketch", and "Notes" sections. `project-build` updates the frontmatter as state changes and appends the sections shown below.
 
-```markdown
+Frontmatter at build time:
+
+```yaml
 ---
 id: <work-item-id>
 status: pending | in_progress | halted | complete | abandoned
@@ -94,26 +48,11 @@ created: <ISO date>
 started: <ISO date or null>
 completed: <ISO date or null>
 ---
+```
 
-# <Work item title>
+Sections appended during the build (in addition to the planning-time sections):
 
-## What this builds
-
-<One paragraph: what functionality this work item produces. Concrete, not vague. References spec decisions.>
-
-## Test strategy
-
-<How we'll know it works. Required. May be:
-- "Unit tests covering <cases>"
-- "Manual smoke test: <steps>"
-- "Integration test against <service>"
-- Combination
-Specify enough that a future session could verify the same way.>
-
-## Notes
-
-<Anything else: tricky aspects, non-obvious dependencies, things to watch for.>
-
+```markdown
 ## Halt log
 
 <Filled in only if the work item halts. Each halt gets an entry:>
@@ -124,12 +63,14 @@ Specify enough that a future session could verify the same way.>
 
 ## Completion notes
 
-<What was actually built, paths of files produced, any deviations from the original plan.>
+<What was actually built, paths of files produced, any deviations from the original work item description.>
 
 ### Findings
 
-<What turned out to be different from the Phase 1 assumptions. External system behaviors that differed from expectation (wrong selectors, unexpected API responses, AJAX-loaded content, etc.). Non-obvious decisions made at build time that aren't obvious from the code. Write "none" if everything went as planned.>
+<What turned out to be different from the planning assumptions. External system behaviors that differed from expectation (wrong selectors, unexpected API responses, AJAX-loaded content, etc.). Non-obvious decisions made at build time that aren't obvious from the code. Deviations from or additions to the test plan you discovered were necessary. Write "none" if everything went as planned.>
 ```
+
+The "Test strategy sketch" from `project-plan` is left in place as historical context. The authoritative test source at build time is `.plan/tests/work_items/<work-item-id>.md` — that's what verification runs against.
 
 ## Abandoned work item
 
@@ -177,17 +118,17 @@ Append-only. Captures the chronological story of the build. Entries are short.
 ---
 ```
 
-Event types include: `Started`, `Halted`, `Resumed`, `Completed`, `Abandoned`, `Plan revised`, `Module added`, `Module removed`, `Approved impl plan`.
+Event types include: `Started`, `Halted`, `Resumed`, `Completed`, `Abandoned`, `Plan revised`, `Module added`, `Module removed`, `Suite run`.
 
 ## `status.md`
 
-Regenerated, not append-only. A snapshot. **Session entry point:** when starting a new session, read this file first — it identifies the current phase and in-progress work item without having to parse the build log.
+Regenerated, not append-only. A snapshot. **Session entry point:** when starting a new session, read this file first — it identifies the current state and in-progress work items without having to parse the build log.
 
 ```markdown
 # Build Status
 
 _Last updated: <ISO date>_
-_Phase:_ Implementation Planning | Implementation (approved)
+_Stage:_ project-build (active build)
 
 ## Modules
 
@@ -209,18 +150,23 @@ _Phase:_ Implementation Planning | Implementation (approved)
 
 <Count summary.>
 
+## Cross-cutting suites
+
+<For each suite in `.plan/tests/suites/`, whether its dependencies are now met and whether it has been run yet.>
+
 ## Open spec issues blocking build
 
 <If any work items are halted on spec gaps, list them here with the spec question ids that need to be resolved.>
 ```
 
-## Composition with the planner's files
+## Composition with project-spec's files
 
-When the builder needs to record a spec gap that gets resolved inline (lightweight handling per `spec-gaps.md`), it writes to the planner's directories using the planner's formats — same question file template, same `decisions.md` entry format. The two skills share a single source of truth for spec state.
+When `project-build` records a spec gap that gets resolved inline (lightweight handling per `spec-gaps.md`), it writes to the spec directories using `project-spec`'s formats — same question file template, same `decisions.md` entry format. This keeps the spec consistent.
 
-The builder never edits planner files for any other reason. Its writes are confined to:
-- Adding a question to `nodes/<node-id>/questions/open/` when a gap is found
+`project-build` never edits spec files for any other reason. Its writes to spec directories are confined to:
+
+- Adding a question to `.plan/nodes/<node-id>/questions/open/` when a small gap is found
 - Moving that question to `answered/` and writing into the node's `node.md` decisions section when resolved
-- Appending to `decisions.md`
+- Appending to `.plan/decisions.md`
 
-This keeps the formats consistent across both phases of the project's life.
+Larger spec gaps go back to `project-spec`. The user does the switch.

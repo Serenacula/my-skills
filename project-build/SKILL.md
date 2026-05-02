@@ -1,160 +1,107 @@
 ---
-name: recursive-builder
-description: Use this skill whenever the user wants to translate a planned project specification into an implementation plan, or to begin building from a completed spec, or to continue an in-progress build. Trigger on phrases like "let's start building", "implement this", "begin implementation", "build out the plan", "work through the impl plan", "continue the build", or any request to start writing real code from an existing spec. Especially trigger when there's a `.plan/` directory present from the recursive-planner skill — this skill is designed to consume that output. Also trigger when the user explicitly asks for the recursive builder. This skill is the implementation counterpart to the recursive-planner skill: it expects a thorough spec to exist and turns it into buildable work, halting back to the user when reality contradicts the plan.
+name: project-build
+description: Stage 4 of 4 in the project skills pipeline (spec → plan → tests → build). Use this skill to actually build the project — execute the implementation plan one work item at a time, with the test plan as acceptance criteria. Trigger on phrases like "let's start building", "implement this", "begin implementation", "work through the impl plan", "continue the build", or after compacting from project-tests (Stage 3). Especially trigger when `.plan/`, `.plan/impl/approved`, and `.plan/tests/approved` all exist. Also trigger when the user explicitly asks for project-build. Halts back to the user when reality contradicts the plan, when a test plan item turns out to be wrong, or when a spec gap surfaces.
 ---
 
-# Recursive Builder
+# Project Build
 
 ## Goal
 
-**Turn a completed (or sufficiently complete) project spec into working code, in two distinct phases: implementation planning, then implementation.**
+**Execute the implementation plan one work item at a time, using the test plan as the acceptance criteria. Halt back to the user only when something the plan didn't anticipate forces a decision.**
 
-This skill is the counterpart to the `recursive-planner` skill. The planner produces a tree of design decisions in `.plan/`. This skill consumes that tree and:
+This skill is Stage 4 — the final stage — of the project skills pipeline (spec → plan → tests → build). The earlier stages produced:
 
-1. Builds an **implementation plan** — a structured breakdown of work items, module layout, dependencies, and test strategy, derived from the spec.
-2. Executes the implementation plan — one work item at a time, halting back to the user only when the spec turns out to have a real gap or the plan turns out not to work.
+- `.plan/` — the project spec (from `project-spec`, Stage 1)
+- `.plan/impl/` with the `approved` marker — the implementation plan (from `project-plan`, Stage 2)
+- `.plan/tests/` with the `approved` marker — the comprehensive test plan (from `project-tests`, Stage 3)
 
-The two phases are explicitly separate. You do not start writing code while still building the impl plan, and you do not silently revise the impl plan while writing code (changes go through the user).
+This skill consumes all three and writes code. It does not redesign the spec, restructure the impl plan, or improvise test coverage. The earlier stages did that work; here, the model implements what was decided and surfaces back to the user only when reality contradicts one of those decisions.
 
-**The impl plan is the model's territory; the spec is the user's.** Implementation planning translates the user's design into something buildable — that translation is your work, not theirs. You make decisions about modules, work item granularity, build order, library choices, test strategy, etc., without bouncing back to the user. You only return to them when the spec itself has an issue that implementation planning can't solve, or when impl-time choices would meaningfully change the product they specified. See `spec-gaps.md` for the line.
+**The plan is input; the code is output.** Do not silently revise the spec, the impl plan, or the test plan during the build. Revisions go through the user — see `spec-gaps.md` for triage of when a deviation is yours to decide vs. needs the user.
 
-## Relationship to recursive-planner
+## Relationship to earlier stages
 
-This skill expects `.plan/` to exist with the structure that `recursive-planner` produces. If `.plan/` is missing or sparse, **do not just start building** — tell the user the spec is the wrong starting state and recommend the planner skill. The two skills are designed to compose: planner first, builder second.
+This skill expects all three planning artifacts to be present and approved. If anything is missing or sparse:
 
-When this skill encounters a spec gap mid-build, it has rules about when to handle it inline vs when to recommend bouncing back to the planner. See `spec-gaps.md`.
+- No `.plan/` → recommend `project-spec` (Stage 1).
+- No `.plan/impl/approved` → recommend `project-plan` (Stage 2).
+- No `.plan/tests/approved` → recommend `project-tests` (Stage 3).
 
-## Two-phase workflow
+Do not attempt to build past a missing planning artifact. The point of the pipeline is that each stage gets the focus it needs; skipping ahead defeats it.
 
-```
-            ┌────────────────────────┐
-            │  Spec exists in .plan/ │
-            └──────────┬─────────────┘
-                       │
-                       ▼
-       ┌───────────────────────────────────┐
-       │   PHASE 1: Implementation Planning │
-       │   - Read spec tree                 │
-       │   - Define work items              │
-       │   - Sketch module layout           │
-       │   - Map dependencies               │
-       │   - Define test strategy           │
-       │   - Output: .plan/impl/            │
-       └───────────────┬───────────────────┘
-                       │
-              user reviews + approves
-                       │
-                       ▼
-       ┌───────────────────────────────────┐
-       │   PHASE 2: Implementation         │
-       │   - Pick unblocked work item      │
-       │   - Build it                      │
-       │   - Verify it (test strategy)    │
-       │   - Mark complete                 │
-       │   - Repeat                        │
-       │                                   │
-       │   On spec gap or plan failure:    │
-       │   halt to user                    │
-       └───────────────────────────────────┘
-```
-
-The phases are gated. You cannot enter Phase 2 until the user has explicitly approved the impl plan. You cannot start a work item if its dependencies are incomplete. You cannot complete a work item until its test strategy passes.
+When the build encounters a spec gap mid-flight, see `spec-gaps.md` for whether to handle it inline (small, contained) or recommend bouncing back to `project-spec` (large, cross-cutting).
 
 ## When the user invokes this skill
 
 1. Check for `.plan/` in the working directory.
-   - If missing: tell the user this skill is the implementation half of a planner/builder pair, and recommend the `recursive-planner` skill to produce a spec first. Stop.
-   - If present but sparse (no real decisions, no decomposition): same — recommend filling out the spec first. Show what's missing.
-   - If present and substantive: proceed.
+   - If missing or sparse: recommend `project-spec`. Stop.
 
-2. Check for `.plan/impl/` (the implementation plan directory).
-   - If missing: we are in Phase 1. Read `impl-planning.md` and begin.
-   - If present and approved: we are in Phase 2. Read `implementation.md` and begin.
-   - If present but not approved (in-progress impl plan): resume Phase 1 from where it left off.
+2. Check for `.plan/impl/approved`.
+   - If missing: recommend `project-plan`. Stop.
 
-3. Read `file-formats.md` before creating or editing any impl-plan or work-item files. The formats are designed to compose with the planner's formats and must be consistent.
+3. Check for `.plan/tests/approved`.
+   - If missing: recommend `project-tests`. Stop.
 
-## Phase 1: Implementation Planning
+4. Check `.plan/impl/status.md` and the tail of `.plan/impl/build_log.md`.
+   - If a build is already in progress (any work item in `in_progress/`, or recent events in the log): resume from the current state. **Do not re-log events already in the build log** — read `status.md` first, then continue. See `implementation.md` on session resumption.
+   - If no build state exists yet: this is a fresh build. Pick the first eligible work item.
 
-The impl plan answers: *given the spec, how do we actually build this?*
+5. Read `file-formats.md` before creating or editing any build-state files.
+6. Read `implementation.md` for the build loop mechanics.
 
-It does NOT re-litigate spec decisions. Spec decisions are inputs. If you find yourself wanting to ask "should we use Postgres or SQLite" during impl planning, that's a spec gap — handle it as such.
+## The build loop, in brief
 
-What the impl plan covers:
+For each work item:
 
-1. **Module layout** — coarse structure: what high-level components exist, what each is responsible for, what depends on what. Not file-level. Roughly one module per major spec node, but they don't have to map 1:1.
-2. **Work items** — the unit of building. Each one is a self-contained piece of work that produces something testable. Each work item references the spec nodes it implements.
-3. **Dependencies between work items** — what must exist before this can be built. Forms a DAG.
-4. **Test strategy per work item** — how we'll know it works. Required, but can be lightweight (manual smoke test) or heavy (unit suite) as appropriate.
-5. **External setup** — anything that needs to exist outside the codebase: services to provision, accounts, env vars, dev tools. Listed explicitly so the user can do it.
+1. **Pick** an unblocked item in `pending/` (all dependencies `complete`).
+2. **Read** the corresponding test plan at `.plan/tests/work_items/<work-item-id>.md` — that's your acceptance criteria.
+3. **Move** the work item to `in_progress/`, log the start.
+4. **Build** the code.
+5. **Implement and run** the tests described in the test plan.
+6. **If tests pass:** move to `complete/`, fill in completion notes including findings, log it.
+7. **If tests fail:** debug. If you can't get them to pass, halt — see `implementation.md`.
+8. **Loop** until all work items are complete or halted.
 
-What the impl plan does NOT cover:
+`implementation.md` covers the full mechanics: picking the next item, building disciplined to the work item's scope, verification against the test plan, halt handling, marking complete, abandoning work items, and session resumption.
 
-- File-level breakdowns (the model decides files at build time).
-- Exact function signatures (same).
-- Re-derivations of spec decisions (those live in the spec).
+## Using the test plan
 
-### Building the impl plan
+The test plan in `.plan/tests/` is authoritative for acceptance:
 
-Walk the spec tree. For each spec node that's `complete` or `atomic`:
+- For each work item, read `tests/work_items/<work-item-id>.md` **before writing the implementation**. The cases listed there shape what the code must support.
+- Implement every test case. Don't drop cases for convenience or skip "edge cases that probably don't matter" — Stage 3 already filtered for what matters.
+- If a test plan case turns out to be impossible, contradictory, or wrong, that's a halt condition. Surface it to the user with specifics; don't silently substitute a weaker test or omit it.
+- After the relevant work items are complete, run any cross-cutting suites in `tests/suites/` whose `depends_on_work_items` are now satisfied.
 
-- Decide whether it becomes its own module, gets folded into a parent module, or splits into multiple modules. Use judgment.
-- Identify the work items needed to build the functionality the spec node describes. A spec node may produce one work item or several.
-- Identify dependencies: does this work item need another module's API? Does it depend on infrastructure setup?
+If you discover a genuinely missing test case mid-build (something the test plan should have covered but didn't), add the test, note it in the work item's completion notes under "Findings", and surface it after.
 
-For spec nodes that are `deferred`: include them in the impl plan with `status: deferred-from-spec` and a note that the resolving experiment must happen before this work can proceed.
-
-For spec nodes that are `dropped`: skip.
-
-When the walk is done, present the impl plan to the user. Include:
-
-- A brief overview of each module and its responsibilities.
-- The build order (phases or dependency tiers) so the user can see what unblocks what.
-- Any notable implementation decisions: library choices, non-obvious approaches, anything that might surprise them.
-- Common issues to flag yourself: work items that look much bigger than others, long dependency chains, modules where you're unsure whether to combine or split.
-
-Then ask whether they want to proceed with the build. Only when the user approves does the impl plan become "approved" and Phase 2 unlocks. Mark approval explicitly in `impl/status.md`.
-
-## Phase 2: Implementation
-
-The build loop:
-
-1. **Pick a work item.** Default rule: any work item whose dependencies are all `complete` and which isn't already in progress. If multiple are eligible, prefer ones the user has flagged interesting, otherwise pick by least number of further dependents (build the leafy stuff that unblocks others).
-2. **Announce it.** One-line: "Starting work item `<id>`: <title>. This implements spec nodes `<x>` and `<y>`."
-3. **Build it.** Write the code. Files emerge as needed under the module's directory.
-4. **Verify it.** Run the work item's test strategy. If it fails, debug; if it can't be made to pass, that's a halt condition (see below).
-5. **Mark complete.** Update work item status. Append to a build log so the user can see history.
-6. **Loop.**
-
-### Halt conditions
+## Halt conditions
 
 Stop and surface to the user when:
 
-- **Spec gap:** the spec doesn't say something the implementation needs to know. See `spec-gaps.md` for triage.
-- **Plan failure:** the impl plan turns out to be wrong. The dependencies were misjudged, the module boundary doesn't work, the test strategy is impossible. Halt, explain, propose a fix to the impl plan.
-- **Test failure that can't be debugged:** you've tried, the test strategy isn't passing, and you don't see the path forward. Halt and ask. Do not loop indefinitely on a failing test.
-- **External setup missing:** an env var, account, or service the user was supposed to provision isn't there. Halt and tell them what's needed.
+- **Spec gap** — the spec doesn't say something the implementation needs to know. First check whether it's actually a spec gap (most "gaps" are implementation decisions you should make yourself). See `spec-gaps.md`.
+- **Plan failure** — the impl plan turns out to be wrong (dependencies misjudged, module boundary doesn't work, work item needs splitting). Halt, propose a revision, get approval before changing the plan.
+- **Test plan failure** — a case in the test plan is impossible or wrong. Halt with specifics. Don't silently drop or weaken it.
+- **Test failure that can't be debugged** — you've tried and can't get them to pass. Halt and ask. Do not loosen the test plan to make it pass.
+- **External setup missing** — env var, account, service, or tool that should be present isn't. Halt and tell the user precisely what's needed.
 
-When you halt, write the halt reason into the work item's file. When resolved, append the resolution. The build log preserves the full sequence.
-
-### Abandoned attempts
-
-If a work item is abandoned (user decides not to build it after all, or the approach didn't work and a different work item replaces it), move it to `impl/abandoned/` with the reason. Same rule as the planner's `dropped` — preserved, not deleted.
-
-## Anti-patterns
-
-- **Skipping Phase 1 to "just start coding."** Don't. The impl plan is the artifact that lets you build large projects coherently. Even a rough impl plan beats none.
-- **Re-deciding spec questions during build.** If you find yourself thinking "actually I want to revisit the storage decision" — stop. That's a spec gap, handle it as one (which may mean recommending the planner skill).
-- **Silently revising the impl plan while building.** If the plan needs to change, halt, propose the change, get user approval, then build.
-- **Skipping the test strategy.** "I'll add tests later" is how untested code accumulates. Even one manual smoke check is fine — but do it now, not later.
-- **Building past a halt condition.** If you've hit a halt, do not push through hoping it'll resolve itself. Stop, surface, wait.
-- **Treating the impl plan as immutable.** It's a living document. It gets revised when reality contradicts it. The rule is just that revisions go through the user, not happen silently.
+When you halt, write the halt reason into the work item's halt log. When resolved, append the resolution. The build log preserves the full sequence.
 
 ## Reference files
 
-Read on demand, not upfront:
+Read on demand, not all upfront:
 
-- `file-formats.md` — exact directory layout under `.plan/impl/`, frontmatter schemas, file templates. Read before creating or editing impl files.
-- `impl-planning.md` — Phase 1 mechanics: how to walk the spec, define work items, surface tradeoffs in module decomposition. Read at the start of Phase 1.
-- `implementation.md` — Phase 2 mechanics: build loop, halt handling, test verification. Read at the start of Phase 2.
-- `spec-gaps.md` — triage rules for gaps encountered mid-build: when to handle inline, when to recommend the planner. Read whenever a gap appears.
+- `file-formats.md` — directory layout for build state, work item template (with halt log, completion notes, findings), build log format, status snapshot. Read before creating or editing build files.
+- `implementation.md` — build loop mechanics: picking work items, building disciplined, verification against the test plan, halt handling, marking complete, abandoning work items, session resumption discipline. Read at the start of each session.
+- `spec-gaps.md` — triage rules for gaps encountered mid-build: when to decide silently, handle inline, or recommend bouncing to `project-spec`. Includes the reality-gaps category for external system assumption failures. Read whenever a gap appears.
+
+## Anti-patterns
+
+- **Skipping verification.** Building without running the test plan. The test plan is the definition of done; bypassing it means you don't actually know the work item is complete.
+- **Silent plan revision.** Realizing the impl plan or test plan is wrong and just adapting. Both plans are living documents but revisions go through the user.
+- **Re-litigating spec decisions.** Spec is input. Don't re-decide. If the decision feels wrong, that's a spec issue — raise it as such.
+- **Treating reality gaps as spec gaps.** If a selector doesn't match or an API returns unexpected data, investigate and adjust — don't halt and ask the user unless the investigation itself requires them. See `spec-gaps.md`.
+- **Scope creep within a work item.** Doing extra "while you're there." Note it as a candidate work item; stay scoped.
+- **Pushing through halts.** Hoping the issue resolves itself. It doesn't.
+- **Verbose progress narration.** The user wants to see code, not paragraphs about what you're about to do. State the work item, build, verify, report. Brief.
+- **Re-logging already-logged events on session resumption.** If the build log already shows "Started work item X," don't append another Started entry. Read `status.md` and `build_log.md` first, then continue without duplicating history.
