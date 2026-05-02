@@ -1,4 +1,4 @@
-# Phase 1: Implementation Planning
+# Implementation Planning Mechanics
 
 The mechanics of producing the impl plan from the spec.
 
@@ -8,7 +8,7 @@ The mechanics of producing the impl plan from the spec.
 - `.plan/decisions.md` — the global decision log; reread to refresh on what's settled
 - `.plan/status.md` — to see what's complete, what's deferred, what's still open
 
-If meaningful planner-side `open` questions exist on nodes the user wants to build, flag this and recommend resolving them in the planner first. Do not start an impl plan around an under-specified spec.
+If meaningful `open` questions exist in the spec on nodes the user wants to build, flag this and recommend resolving them in `project-spec` first. Do not start an impl plan around an under-specified spec.
 
 ## Outputs
 
@@ -16,7 +16,7 @@ Files under `.plan/impl/`:
 - `overview.md`
 - `modules.md`
 - `work_items/pending/*.md` (initial set)
-- `status.md` (with phase = "Implementation Planning")
+- `status.md`
 
 The `approved` marker is NOT created until the user explicitly approves the plan.
 
@@ -48,15 +48,19 @@ Bad work items:
 - **"Polish the UI."** Not testable. Define what specific changes constitute "polish."
 - **No `implements` reference.** Means it's coming from somewhere other than the spec, which is a problem.
 
-## Defining test strategy
+## Sketching the test strategy
 
-Every work item has one. The strategy can be light, but it has to be specific:
+Every work item has a test strategy sketch. **This is a sketch, not a full plan** — the next stage (`project-tests`) will expand it into specific cases, edge conditions, and acceptance criteria. Your job here is to capture the *shape* of how the work item will be verified, in one or two lines.
 
-- "Run the dev server, log in with the test credentials, confirm session cookie is set" — fine for a small flow.
-- "Unit tests covering valid login, invalid password, locked account, expired session" — fine for a more complex piece.
-- "Integration test against staging Stripe in test mode, confirm webhook fires and updates DB" — fine for an external integration.
+Good sketches:
 
-The test strategy is the work item's definition of done. If the strategy passes, the work item is complete. If not, it's not. This is non-negotiable — the alternative is "I think it works" which doesn't scale.
+- "Unit tests on the validation logic; integration test against the live Stripe sandbox to confirm webhook handling."
+- "Manual smoke test: run the dev server, log in with the test credentials, confirm session cookie is set."
+- "Property-based tests on the parser using a fuzz corpus; integration test against a real Tapas chapter URL."
+
+Don't enumerate every case here. Don't list every error condition. Don't prescribe specific test names. That's `project-tests`'s job, and doing it now both wastes effort (you'll re-derive it with more context in Stage 3) and constrains the test planner unnecessarily.
+
+The sketch is required, not optional. If you can't sketch how a work item will be verified, the work item itself is probably under-defined — split or reshape it until the sketch is obvious.
 
 ## Module decomposition
 
@@ -86,7 +90,7 @@ The presentation should let the user:
 Expect minimal back-and-forth at this stage. Common legitimate feedback:
 - "You missed a work item for spec node Y."
 - "This work item is implementing something I didn't actually want — recheck the spec."
-- "You made a product-level decision here that I should have been asked about." (This is the signal you crossed the line — bounce that decision back to the planner properly.)
+- "You made a product-level decision here that I should have been asked about." (This is the signal you crossed the line — bounce that decision back to `project-spec` properly.)
 
 Feedback that should be rare or absent:
 - Detailed module restructuring (your call, not theirs).
@@ -95,20 +99,20 @@ Feedback that should be rare or absent:
 
 If the user starts heavily redesigning the impl plan, that's a sign either (a) the impl plan has serious issues — listen and revise, or (b) the user is reaching into territory that's yours — gently note that and offer to make the call yourself unless they have a specific reason.
 
-Iterate only as needed. When the user approves, create the `approved` marker file in `.plan/impl/` and update `status.md` to reflect Phase 2.
+Iterate only as needed. When the user approves, create the `approved` marker file in `.plan/impl/` and update `status.md` accordingly.
 
 Do not pre-approve. Do not assume "looks fine" means approval. Wait for explicit go-ahead.
 
 ## What's yours to decide vs what's the user's
 
-The impl plan is the model's territory. The spec is the user's. Phase 1 is about translating the user's design into a buildable structure — that translation is implementation work, not design work, and should not be bouncing decisions back to the user.
+The impl plan is the model's territory. The spec is the user's. This stage is about translating the user's design into a buildable structure — that translation is implementation work, not design work, and should not be bouncing decisions back to the user.
 
 **Decide silently** (make the call, record it, move on):
 - Module boundaries and how spec nodes map to modules
 - Work item granularity and splitting
 - Dependency graph between work items
 - Build order
-- Test strategy choice (unit vs integration vs manual smoke, what to cover)
+- Test strategy *shape* — unit vs integration vs manual smoke, the high-level approach (`project-tests` will pick the specific cases)
 - Library and framework choices that aren't called out in the spec, when there's an obvious conventional choice for the project's context
 - Internal data structures, algorithms, error-handling patterns
 - File and directory structure within modules
@@ -123,14 +127,14 @@ The impl plan is the model's territory. The spec is the user's. Phase 1 is about
 
 When in doubt, look at the line: *would the user-facing product be different depending on this answer?* If yes, bounce. If no — if it's purely about how the code is organized to deliver the same product — decide silently.
 
-For bouncing during Phase 1, the same triage in `spec-gaps.md` applies. Phase 1 spec gaps are usually large gaps (decisions about product behavior almost always cross spec nodes), so the typical recommendation is back to the planner.
+For bouncing during impl planning, the same triage in `spec-gaps.md` applies. Spec gaps surfaced at this stage are usually large gaps (decisions about product behavior almost always cross spec nodes), so the typical recommendation is back to `project-spec`.
 
-## Common Phase 1 anti-patterns
+## Common anti-patterns
 
 - **Bouncing implementation decisions to the user.** "Should we use a factory pattern or dependency injection?" — the user doesn't care. Decide. The user is here to decide what the product does, not how it's built.
 - **Re-deriving spec decisions.** Inverse of the above. If a spec decision exists, treat it as input. Don't re-litigate.
 - **Over-detailing.** Don't sketch function signatures. Don't write file paths. Don't enumerate every error case. The impl plan is structure, not code.
 - **Under-detailing.** "We'll figure out the modules during build" defeats the purpose. The plan exists so the build is coherent.
 - **Optimistic dependency graphs.** If you're not sure something is independent, assume it depends. Wrong-way dependencies cause halts mid-build.
-- **Skipping test strategy.** Always required. Always specific. Choosing the strategy is yours; having one is non-negotiable.
+- **Writing a full test plan in the work item.** Sketch the strategy in one or two lines; `project-tests` builds the comprehensive plan. Doing it here both wastes effort and constrains Stage 3 unnecessarily.
 - **Bundling analogous-but-independent items.** "Build parsers for 6 sites" as a single work item. Each site is independent — its selectors, its API, its authentication, its quirks. A single work item for all of them means: (a) it can't be marked complete until all 6 work, (b) a reality gap on site 4 blocks sites 1–3 from closing, (c) the build history is useless for understanding what was done when. If the spec groups them, that's fine — create one work item per instance anyway, noting they all implement the same spec node.
