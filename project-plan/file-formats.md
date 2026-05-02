@@ -124,7 +124,11 @@ Specify enough that a future session could verify the same way.>
 
 ## Completion notes
 
-<Filled in when complete. Brief: what was actually built, any deviations from the original plan, paths of files produced.>
+<What was actually built, paths of files produced, any deviations from the original plan.>
+
+### Findings
+
+<What turned out to be different from the Phase 1 assumptions. External system behaviors that differed from expectation (wrong selectors, unexpected API responses, AJAX-loaded content, etc.). Non-obvious decisions made at build time that aren't obvious from the code. Write "none" if everything went as planned.>
 ```
 
 ## Abandoned work item
@@ -177,7 +181,7 @@ Event types include: `Started`, `Halted`, `Resumed`, `Completed`, `Abandoned`, `
 
 ## `status.md`
 
-Regenerated, not append-only. A snapshot.
+Regenerated, not append-only. A snapshot. **Session entry point:** when starting a new session, read this file first — it identifies the current phase and in-progress work item without having to parse the build log.
 
 ```markdown
 # Build Status

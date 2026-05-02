@@ -75,6 +75,8 @@ Run the test strategy. The strategy was defined in Phase 1 and is the work item'
 
 If it passes: mark complete. If it fails: debug. If you can't get it to pass after reasonable effort, halt — see "Halt conditions" below. Do not loosen the test strategy to make it pass; if the strategy itself was wrong, halt and revise it through the user.
 
+For work items that involve external systems (parsers, API integrations, scrapers), run the test strategy against real data — not just against a sample file that was current when you wrote the code. Selectors drift, APIs change, sites add bot protection. If the test strategy involves selectors or endpoints, verify them against a live or representative real response before marking the item complete. Assumption failures discovered here are reality gaps (see `spec-gaps.md`) — investigate and adjust, don't halt to the user.
+
 ## Marking complete
 
 When the test strategy passes:
@@ -148,6 +150,15 @@ When a work item won't be completed (user decides against it, or a different app
 
 Abandoned work items are preserved, not deleted. A future user request can restore one.
 
+## Session resumption
+
+When starting a session mid-build (context was reset, conversation was compacted, or a new session began):
+
+1. Read `status.md` first — it identifies the current phase, which work item is in progress, and any halted items.
+2. Read the tail of `build_log.md` to understand what happened recently.
+3. **Do not re-log events already in the build log.** If the log shows "Started work item X," don't append another "Started" entry — continue from where the code is. The build log is append-only history; duplicate entries corrupt it.
+4. If the in-progress work item's code state is unclear from the log, read the relevant source files to understand current state before continuing.
+
 ## Build log discipline
 
 The build log is the chronological story of the project being built. Future you (or future Claude sessions) will read it to reconstruct context. Keep entries short but informative. Always log:
@@ -170,3 +181,5 @@ Don't log routine code edits — that's git's job. The build log is event-level.
 - **Pushing through halts.** Hoping the issue resolves itself if you keep building. It doesn't.
 - **Verbose progress narration.** The user wants to see code, not paragraphs about what you're about to do. State the work item, build, verify, report. Brief.
 - **Re-litigating spec decisions.** Spec is input. Don't re-decide. If the decision feels wrong, that's a spec issue, raise it as such.
+- **Treating reality gaps as spec gaps.** If a selector doesn't match or an API returns unexpected data, investigate and adjust — don't halt and ask the user unless the investigation itself requires them (e.g., you need a sample from their authenticated browser session). See `spec-gaps.md` for when to investigate, when to ask, and when to halt.
+- **Re-logging already-logged events on session resumption.** If the build log already shows "Started work item X," do not append another Started entry. Read `status.md` and `build_log.md` first, then continue without duplicating history.
