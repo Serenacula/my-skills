@@ -1,15 +1,15 @@
 ---
-name: recursive-planner
-description: Use this skill whenever the user wants to plan, design, spec, architect, or scope out a software project — large or small, greenfield or expansion of an existing one — before implementation. Trigger on phrases like "plan a project", "design this system", "let's spec this out", "help me think through this project", "I want to build X", "scope this out", or any request to think carefully about a project's structure before writing code. Also trigger when the user explicitly asks for the recursive planner. This skill is for projects where the stock planning mode is too shallow — it works the user through every meaningful design decision via a recursive question-driven process and gates implementation behind resolved planning nodes. Prefer this over ad-hoc planning whenever the project has more than trivial scope.
+name: project-spec
+description: Stage 1 of 4 in the project skills pipeline (spec → plan → tests → build). Use this skill whenever the user wants to plan, design, spec, architect, or scope out a software project — large or small, greenfield or expansion of an existing one — before implementation. Trigger on phrases like "plan a project", "design this system", "let's spec this out", "help me think through this project", "I want to build X", "scope this out", or any request to think carefully about a project's structure before writing code. Also trigger when the user explicitly asks for project-spec. This skill is for projects where the stock planning mode is too shallow — it works the user through every meaningful design decision via a recursive question-driven process and gates implementation behind resolved planning nodes. Prefer this over ad-hoc planning whenever the project has more than trivial scope.
 ---
 
-# Recursive Planner
+# Project Spec
 
 ## Goal
 
 **Work with the user to build out a complete specification for implementation, before any code is written.**
 
-This skill is the first half of a two-skill pair. Once planning is complete, the `recursive-builder` skill consumes the `.plan/` output and handles implementation planning and build.
+This skill is Stage 1 of the project skills pipeline — a four-stage workflow for mid-sized projects: `project-spec` (this skill) produces the spec; `project-plan` turns it into an implementation plan; `project-tests` builds a comprehensive test plan from both; `project-build` executes the build with the test plan as acceptance criteria. Each stage hands off via files in `.plan/` and is meant to run in its own conversation — the user `/compact`s between stages so each stage starts with a clean context window.
 
 The point of this skill is to plan thoroughly and recursively. Stock planning modes rush to produce code. This skill does the opposite: it slows down, surfaces every meaningful design decision, asks the user about anything opinionated, proposes plausible features, and produces a tree of plan nodes that collectively describe the project in enough detail that implementation is mostly mechanical.
 
@@ -33,11 +33,11 @@ If they say something like "plan out my new project" or "let's design X":
 2. Check if `.plan/` already exists in the working directory.
    - If yes: read `.plan/status.md` and `.plan/root.md`, summarize current state, and ask whether to continue from where it left off or start a new line of planning.
    - If no: proceed to **Bootstrapping** below.
-3. Read `references/lifecycle.md` for the question/node lifecycle rules and `references/file-formats.md` for the exact frontmatter and file structures. Do this before writing any plan files.
+3. Read `lifecycle.md` for the question/node lifecycle rules and `file-formats.md` for the exact frontmatter and file structures. Do this before writing any plan files.
 
 ## Bootstrapping a new plan
 
-Create the directory structure described in `references/file-formats.md`. Then start the root node with broad questions only — do not jump into details. Aim for these in roughly this order, one at a time:
+Create the directory structure described in `file-formats.md`. Then start the root node with broad questions only — do not jump into details. Aim for these in roughly this order, one at a time:
 
 1. **What is the project?** — one-paragraph description in the user's words.
 2. **Who is it for?** — primary user, secondary users if any.
@@ -65,7 +65,7 @@ Once bootstrapped, the loop is:
 
 When you finish a node — all its questions resolved or deferred, all its children planned (or marked atomic), no remaining unexpanded scope — mark it complete in its frontmatter and update `status.md`.
 
-When the root node is complete (the entire plan tree is resolved), tell the user the spec is ready and ask if they'd like to proceed with implementation planning and building. Also suggest that they `/compact` the conversation first — the implementation planning and build phases work best with a clean context window, and compaction here means the builder starts with the full spec in `.plan/` rather than a long conversation history. If they say yes (with or without compacting), invoke the `recursive-builder` skill.
+When the root node is complete (the entire plan tree is resolved), tell the user the spec is ready and that the next stage is `project-plan`. Suggest they `/compact` the conversation first — Stage 2 reads from `.plan/` and benefits from a clean context window. Do not invoke `project-plan` yourself; the user runs `/compact` and then invokes it when they're ready. Make this handoff explicit ("the spec is complete; next stage is `project-plan`, run `/compact` first") rather than implied.
 
 ## Proposing features
 
@@ -124,9 +124,9 @@ When a node's plan depends on another node's decisions (not just parent/child), 
 
 Read these when you need them — not all upfront.
 
-- `references/file-formats.md` — exact directory layout, frontmatter schemas, question/node/decision file templates. Read before creating plan files.
-- `references/lifecycle.md` — question and node status lifecycles, transitions, and what each transition implies. Read when handling status changes.
-- `references/conversation-style.md` — how to ask questions well, how to present feature proposals, how to summarize state. Read when you feel the conversation is getting unwieldy or when starting fresh.
+- `file-formats.md` — exact directory layout, frontmatter schemas, question/node/decision file templates. Read before creating plan files.
+- `lifecycle.md` — question and node status lifecycles, transitions, and what each transition implies. Read when handling status changes.
+- `conversation-style.md` — how to ask questions well, how to present feature proposals, how to summarize state. Read when you feel the conversation is getting unwieldy or when starting fresh.
 
 ## Anti-patterns to avoid
 
