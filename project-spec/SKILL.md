@@ -76,6 +76,19 @@ When you start planning a node (or just after the user has answered a few questi
 - Present 3–7 at a time, not a flood.
 - For each, the user picks: yes (becomes a child node), no (logged in the node's "considered but rejected" list with a one-line reason if the user gives one), defer (queued for later — kept in a `proposed/` directory inside the node).
 
+## UI and user-facing nodes
+
+UI nodes require particular care and nuance. The normal heuristic — "decide silently if no real tradeoff" — applies more narrowly here, because UI choices that feel minor to the implementer often turn out to matter a great deal to the user. What information is shown, what actions are available, how states are communicated, how views connect: these are areas where your intuition and the user's expectation can diverge quietly and produce rework.
+
+This doesn't mean you stop making autonomous calls — reasonable UI decisions are still yours to make. It means you should be more deliberate about checking your assumptions against the user's intent, especially for:
+
+- **What is on screen** — information displayed, its form, its prominence.
+- **What the user can do** — actions, fields, navigation paths.
+- **Feedback and states** — loading, error, empty, success.
+- **Flow between views** — how the user moves around.
+
+Where you have a clear picture of what you'd build, say so briefly and let the user confirm or redirect rather than asking an open-ended question. The goal is alignment, not interrogation.
+
 ## Atomicity
 
 You decide when a node is atomic. A node is atomic when:
