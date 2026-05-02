@@ -16,13 +16,13 @@ This skill is the counterpart to the `recursive-planner` skill. The planner prod
 
 The two phases are explicitly separate. You do not start writing code while still building the impl plan, and you do not silently revise the impl plan while writing code (changes go through the user).
 
-**The impl plan is the model's territory; the spec is the user's.** Implementation planning translates the user's design into something buildable — that translation is your work, not theirs. You make decisions about modules, work item granularity, build order, library choices, test strategy, etc., without bouncing back to the user. You only return to them when the spec itself has an issue that implementation planning can't solve, or when impl-time choices would meaningfully change the product they specified. See `references/spec-gaps.md` for the line.
+**The impl plan is the model's territory; the spec is the user's.** Implementation planning translates the user's design into something buildable — that translation is your work, not theirs. You make decisions about modules, work item granularity, build order, library choices, test strategy, etc., without bouncing back to the user. You only return to them when the spec itself has an issue that implementation planning can't solve, or when impl-time choices would meaningfully change the product they specified. See `spec-gaps.md` for the line.
 
 ## Relationship to recursive-planner
 
 This skill expects `.plan/` to exist with the structure that `recursive-planner` produces. If `.plan/` is missing or sparse, **do not just start building** — tell the user the spec is the wrong starting state and recommend the planner skill. The two skills are designed to compose: planner first, builder second.
 
-When this skill encounters a spec gap mid-build, it has rules about when to handle it inline vs when to recommend bouncing back to the planner. See `references/spec-gaps.md`.
+When this skill encounters a spec gap mid-build, it has rules about when to handle it inline vs when to recommend bouncing back to the planner. See `spec-gaps.md`.
 
 ## Two-phase workflow
 
@@ -68,11 +68,11 @@ The phases are gated. You cannot enter Phase 2 until the user has explicitly app
    - If present and substantive: proceed.
 
 2. Check for `.plan/impl/` (the implementation plan directory).
-   - If missing: we are in Phase 1. Read `references/impl-planning.md` and begin.
-   - If present and approved: we are in Phase 2. Read `references/implementation.md` and begin.
+   - If missing: we are in Phase 1. Read `impl-planning.md` and begin.
+   - If present and approved: we are in Phase 2. Read `implementation.md` and begin.
    - If present but not approved (in-progress impl plan): resume Phase 1 from where it left off.
 
-3. Read `references/file-formats.md` before creating or editing any impl-plan or work-item files. The formats are designed to compose with the planner's formats and must be consistent.
+3. Read `file-formats.md` before creating or editing any impl-plan or work-item files. The formats are designed to compose with the planner's formats and must be consistent.
 
 ## Phase 1: Implementation Planning
 
@@ -130,7 +130,7 @@ The build loop:
 
 Stop and surface to the user when:
 
-- **Spec gap:** the spec doesn't say something the implementation needs to know. See `references/spec-gaps.md` for triage.
+- **Spec gap:** the spec doesn't say something the implementation needs to know. See `spec-gaps.md` for triage.
 - **Plan failure:** the impl plan turns out to be wrong. The dependencies were misjudged, the module boundary doesn't work, the test strategy is impossible. Halt, explain, propose a fix to the impl plan.
 - **Test failure that can't be debugged:** you've tried, the test strategy isn't passing, and you don't see the path forward. Halt and ask. Do not loop indefinitely on a failing test.
 - **External setup missing:** an env var, account, or service the user was supposed to provision isn't there. Halt and tell them what's needed.
@@ -154,7 +154,7 @@ If a work item is abandoned (user decides not to build it after all, or the appr
 
 Read on demand, not upfront:
 
-- `references/file-formats.md` — exact directory layout under `.plan/impl/`, frontmatter schemas, file templates. Read before creating or editing impl files.
-- `references/impl-planning.md` — Phase 1 mechanics: how to walk the spec, define work items, surface tradeoffs in module decomposition. Read at the start of Phase 1.
-- `references/implementation.md` — Phase 2 mechanics: build loop, halt handling, test verification. Read at the start of Phase 2.
-- `references/spec-gaps.md` — triage rules for gaps encountered mid-build: when to handle inline, when to recommend the planner. Read whenever a gap appears.
+- `file-formats.md` — exact directory layout under `.plan/impl/`, frontmatter schemas, file templates. Read before creating or editing impl files.
+- `impl-planning.md` — Phase 1 mechanics: how to walk the spec, define work items, surface tradeoffs in module decomposition. Read at the start of Phase 1.
+- `implementation.md` — Phase 2 mechanics: build loop, halt handling, test verification. Read at the start of Phase 2.
+- `spec-gaps.md` — triage rules for gaps encountered mid-build: when to handle inline, when to recommend the planner. Read whenever a gap appears.

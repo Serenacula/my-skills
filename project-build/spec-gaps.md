@@ -8,6 +8,30 @@ When implementation hits a question the spec doesn't answer, you have to decide 
 
 The triage rules below are about distinguishing 2 from 3. Distinguishing 1 from 2/3 is the more important call: most of the time, the answer is "decide silently."
 
+## Reality gaps: external system assumption failures
+
+A fourth category sits outside the spec-gap / implementation-decision axis entirely: **assumption failures about external systems**. These occur when you were wrong about how a third-party system behaves — what a page's HTML structure looks like, what an API returns, whether content is statically rendered or AJAX-loaded, whether a service accepts unauthenticated requests.
+
+Reality gaps are not spec gaps: the spec correctly describes the desired behavior ("parse Tapas chapters"), and the user can't tell you what Tapas's actual CSS class names are. They are not implementation decisions either: you can't *decide* what structure an external system has.
+
+**The right response to a reality gap is investigation, not halting — unless the investigation step itself requires the user.** The loop:
+
+1. **Investigate.** Look at real responses (curl, sample HTML files, API docs). Try alternative selectors, endpoints, or request patterns. Look for secondary approaches — if content isn't in the static HTML, is there an API? If one selector is wrong, what does match?
+2. **Adjust the approach in-place** if investigation finds a viable path. Record the original assumption and what replaced it in the work item's findings section.
+3. **Ask the user if the investigation step is something only they can do.** Some investigations require a browser session, authenticated access, browser devtools, or a live page the model can't reach. In those cases, it's fine to halt and ask the user to provide a sample response or check something specific — be precise about what you need and why. This is not a spec gap halt; it's a targeted request for data.
+4. **Halt as a plan failure if investigation exhausts the reasonable options.** If you've tried the alternatives and genuinely can't find a path forward, tell the user what you found, what you tried, and what specifically is blocking — then it's a plan failure or large gap.
+
+Common examples — investigate, don't halt:
+- A CSS selector doesn't match the live HTML → inspect the actual DOM, try alternative selectors.
+- Content is AJAX-loaded rather than in the static HTML → look for the backing API endpoint.
+- An API returns less data than expected without authentication → try with auth, or fall back to HTML scraping.
+- A status badge uses unexpected class names → look at the actual element, match on text content instead.
+
+Reality gaps that become halt conditions (investigation exhausted):
+- The site renders entirely client-side with no discoverable static HTML or API.
+- Authentication requires credentials or a browser session the user hasn't provided.
+- The site's structure has changed enough that no alternative approach is viable.
+
 ## First check: is this actually a spec gap?
 
 Before triaging gap size, check: *would the user-facing product be different depending on this answer?*

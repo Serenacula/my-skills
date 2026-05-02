@@ -40,6 +40,7 @@ Good work items are:
 - **Testable.** Has a concrete way to verify success.
 - **Right-sized.** Roughly half a day to a few days of focused work. Bigger means split it; much smaller means combine.
 - **Tied to spec.** Has clear `implements: [...]` references. If you can't say which spec node it implements, the spec has a gap.
+- **One instance per analogous item.** If a spec node describes N similar-but-independent things (parsers for N different websites, integrations for N third-party services, adapters for N data formats), create one work item per instance — even though they're the same shape of work. Each has independent bugs, independent external behavior, and independent verification. Bundling means a problem with instance 4 blocks the verified-working instances 1–3 from being marked complete. "All parsers done" can be a milestone or parent note; each parser is a work item.
 
 Bad work items:
 - **"Build the auth system."** Too big. Split into login, registration, password reset, session management, etc.
@@ -122,7 +123,7 @@ The impl plan is the model's territory. The spec is the user's. Phase 1 is about
 
 When in doubt, look at the line: *would the user-facing product be different depending on this answer?* If yes, bounce. If no — if it's purely about how the code is organized to deliver the same product — decide silently.
 
-For bouncing during Phase 1, the same triage in `references/spec-gaps.md` applies. Phase 1 spec gaps are usually large gaps (decisions about product behavior almost always cross spec nodes), so the typical recommendation is back to the planner.
+For bouncing during Phase 1, the same triage in `spec-gaps.md` applies. Phase 1 spec gaps are usually large gaps (decisions about product behavior almost always cross spec nodes), so the typical recommendation is back to the planner.
 
 ## Common Phase 1 anti-patterns
 
@@ -132,3 +133,4 @@ For bouncing during Phase 1, the same triage in `references/spec-gaps.md` applie
 - **Under-detailing.** "We'll figure out the modules during build" defeats the purpose. The plan exists so the build is coherent.
 - **Optimistic dependency graphs.** If you're not sure something is independent, assume it depends. Wrong-way dependencies cause halts mid-build.
 - **Skipping test strategy.** Always required. Always specific. Choosing the strategy is yours; having one is non-negotiable.
+- **Bundling analogous-but-independent items.** "Build parsers for 6 sites" as a single work item. Each site is independent — its selectors, its API, its authentication, its quirks. A single work item for all of them means: (a) it can't be marked complete until all 6 work, (b) a reality gap on site 4 blocks sites 1–3 from closing, (c) the build history is useless for understanding what was done when. If the spec groups them, that's fine — create one work item per instance anyway, noting they all implement the same spec node.
