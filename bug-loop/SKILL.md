@@ -1,6 +1,6 @@
 ---
 name: bug-loop
-description: Iteratively harden a repository by looping fresh subagents through review → plan → fix → re-review until the codebase comes back clean or an iteration cap is hit. Each phase runs in its own subagent with focused context; the re-review is strictly independent so it cannot rubber-stamp its own fixes. Trigger on phrases like "review the repo for bugs and fix them in a loop", "keep finding and fixing bugs until it's solid", "harden this codebase", "run a bug-fixing loop", "self-correcting review loop", or when the user explicitly asks for bug-loop. Use when the user wants an autonomous, convergent debugging pass over a repo rather than a single one-shot review.
+description: Iteratively harden a repository by looping fresh subagents through review → plan → fix → re-review until a fresh review surfaces no blocking issues or an iteration cap is hit. Each phase runs in its own subagent with focused context; the re-review is strictly independent so it cannot rubber-stamp its own fixes. Trigger on phrases like "review the repo for bugs and fix them in a loop", "keep finding and fixing bugs until it's solid", "harden this codebase", "run a bug-fixing loop", "self-correcting review loop", or when the user explicitly asks for bug-loop. Use when the user wants an autonomous, convergent debugging pass over a repo rather than a single one-shot review.
 ---
 
 # Bug Loop
@@ -49,6 +49,7 @@ Check these before starting the loop. Each phase commits, so the target repo mus
 1. **It is a git repository.** If not, stop and offer to `git init` — the loop relies on per-pass commits as checkpoints. Do not run the loop without git.
 2. **The working tree is clean.** Run `git status`. If there are uncommitted changes, stop and ask the user to commit or stash first, so the loop's commits stay isolated and revertable.
 3. **Tests are discoverable.** Identify how to run the test suite (e.g. `cargo test`, `npm test`, `pytest`). If you cannot find one, tell the user — the loop will still run but cannot use tests as a gate, which weakens the "clean" signal. Ask whether to proceed test-less or pause.
+4. **The suite is green at the start.** If you found a test command, run it once before the loop to establish a baseline. If it's already red on the clean tree, stop and tell the user *which* tests fail — do not start the loop. Otherwise the first Implementer inherits pre-existing failures it didn't cause, and will either halt in confusion or wander outside its plan trying to fix them. Record the baseline result (e.g. `green — 48 passed`) in `status.md`.
 
 ## When the user invokes this skill
 
@@ -66,8 +67,10 @@ This is the default shape of a run. Follow it unless you have a reason not to; t
 
 1. **Review.** Spawn a fresh Reviewer subagent (read-only, full broad scope). It writes `.bugloop/iteration-NN/review.md` and returns a severity-bucketed summary. The Reviewer is given **only the repo** — never the prior plan or implementation report.
 2. **Terminate, interrupt, or continue?** Read the review summary and compare it against earlier iterations' findings.
-   - If there are no findings at or above the **block severity** (default `high`) → the repo is **solid**. Stop and report, listing any residual lower-severity findings.
-   - Else if `iteration` > **max iterations** (default `5`) → stop and report: cap reached with unresolved findings listed. (Cap counts fix passes; see Configuration.)
+   - If there are no findings at or above the **block severity** (default `high`):
+     - If no fix pass has run yet this loop (the very first review came back clean) → the repo is **solid** as-is. Stop and report.
+     - Otherwise a clean review is one stochastic sample, and it's reviewing code a previous pass just changed. Run **one confirming review** — another fresh, independent Reviewer — before declaring victory. If it's also clean → **solid**. If it surfaces blocking findings the first one missed, treat them as the current review and continue the loop. (Skip the confirming review only if the user explicitly opted for speed over certainty.)
+   - Else if the number of **fix passes already completed** has reached **max iterations** (default `5`) → stop and report: cap reached with unresolved findings listed. (The cap counts plan+implement passes, not reviews; the terminating review doesn't consume one. See Configuration.)
    - Else if the loop looks unhealthy (stagnating, oscillating, a subagent stuck) → **interrupt** — see "Orchestrator role and when to interrupt".
    - Else continue.
 3. **Plan.** Spawn a Planner subagent given **only `review.md`**. It writes `.bugloop/iteration-NN/plan.md` — an ordered fix plan addressing the blocking findings (and any lower-severity ones cheap to fix alongside).
@@ -90,11 +93,21 @@ However you fan out, the phase still produces the one artifact the next phase ex
 
 The loop ends in exactly one of three ways, and you must say which:
 
-- **Solid** — a fresh review found nothing at or above the block severity. The strongest outcome.
+- **Solid** — a fresh review (confirmed by a second independent review when any fix pass ran) found nothing at or above the block severity. The strongest outcome.
 - **Cap reached** — `max iterations` fix passes ran and the latest review still has blocking findings. Report the remaining findings so the user can decide whether to raise the cap or intervene.
 - **Halt** — a phase hit something it can't resolve (tests unfixable, plan contradicts reality, external setup missing). Surface specifics and stop; do not loop past a halt hoping it clears.
 
-In all cases, end with a summary: iterations run, findings fixed per pass, commits made (hashes), and anything residual or unresolved.
+### Final report
+
+However the loop ends, close with a written status report to the user — this is the payoff of the whole run, so make it genuinely informative, not a one-liner. Draw it from the per-iteration `review.md`/`implementation.md` files and `log.md`; you don't need to re-read source. Cover:
+
+- **Outcome** — solid / cap reached / halted, in one line, with how many fix passes ran.
+- **Fixed** — the bugs that were found and actually fixed, grouped or listed with a one-line description each and the severity they were rated. The user should be able to see what got better without reading the diffs.
+- **Outstanding** — anything still open: blocking findings left unfixed at the cap, findings a phase couldn't resolve, and residual lower-severity findings the loop reported but deliberately didn't chase. Say why each is still open (below block severity / cap hit / halted on it).
+- **Things to know** — anything the user should be aware of: risky or wide-reaching changes, places a fix was a workaround rather than a real solution, recurring findings, test-suite gaps that weakened the signal, decisions a subagent flagged as needing the user.
+- **Commits** — the commit hash per fix pass, so the user can review or revert any individual pass.
+
+If the run halted or was interrupted, lead with what blocked it and what you'd need from the user to continue.
 
 ## Orchestrator role and when to interrupt
 
@@ -116,7 +129,7 @@ When you interrupt: set `state: paused` (or `halted`) in `status.md` with a one-
 
 Optional arguments the user may pass; otherwise use the defaults:
 
-- **max iterations** (default `5`) — hard cap on fix passes. The loop's safety net against thrashing.
+- **max iterations** (default `5`) — hard cap on fix passes, where one fix pass is a single plan+implement cycle. Reviews are not counted, so a run can do up to `max iterations` fix passes plus the reviews that bracket them (including the final terminating review and any confirming review). The loop's safety net against thrashing.
 - **block severity** (default `high`) — the threshold that keeps the loop running. Findings below it are reported but don't block termination. Set to `medium` for a more aggressive pass, `critical` for triage-only. This is what keeps a *broad*-scope review convergent: maintainability and style findings rarely hit zero, so the loop keys off severity, not raw count.
 - **scope** (default `broad`) — what the Reviewer hunts: correctness, security, performance, and maintainability. Narrow it (e.g. correctness-only) for a faster, tighter loop.
 - **commit** (default `on`) — commit after each green implement phase. Leave on unless the user wants a single squashed change at the end.

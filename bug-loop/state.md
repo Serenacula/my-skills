@@ -1,6 +1,8 @@
 # Loop state
 
-All loop state lives in `.bugloop/` at the repo root. It exists so the loop survives a compaction or interruption and can be resumed without redoing committed passes, and so the orchestrator can compare findings across iterations to detect stagnation. Add `.bugloop/` to `.gitignore` unless the user wants the audit trail committed.
+All loop state lives in `.bugloop/` at the repo root. It exists so the loop survives a compaction or interruption and can be resumed without redoing committed passes, and so the orchestrator can compare findings across iterations to detect stagnation.
+
+Keep `.bugloop/` out of version control so it never lands in a fix commit. Prefer adding it to `.git/info/exclude` — that ignores it locally without modifying any tracked file, so the clean-tree precondition stays satisfied. Only edit the tracked `.gitignore` if the user explicitly wants that, and if so, the orchestrator commits that one-line change as a setup commit *before* iteration 1, so it doesn't dirty the tree or get folded into a fix commit. (If the user wants the audit trail committed instead, skip the ignore entirely.)
 
 ## Directory layout
 
@@ -31,6 +33,7 @@ A small snapshot the orchestrator overwrites at each phase transition. This is t
 - max_iterations: 5
 - scope: broad
 - test_command: cargo test
+- baseline_tests: green — 48 passed   # result of the pre-loop run (Precondition 4)
 - state: running          # running | solid | cap_reached | halted | paused
 - note: <one line if paused/halted — why>
 ```
