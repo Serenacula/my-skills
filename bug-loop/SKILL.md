@@ -11,6 +11,19 @@ description: Iteratively harden a repository by looping fresh subagents through 
 
 The whole point of delegating each phase to a fresh subagent is *context hygiene*: the reviewer reads the code cold, the planner sees only findings, the implementer sees only the plan, and the next reviewer sees only the repo — never what was just changed. That independence is what makes the loop converge honestly instead of an implementer marking its own homework.
 
+## Judgment over procedure
+
+You — the orchestrator — are trusted to run this well. This document gives you a default shape and a few firm invariants; everything between them is yours to decide. The defaults (iteration counts, severity thresholds, how a phase is briefed, when to commit, how much to report) are sensible starting points, not rails. Adapt them to the repo in front of you and to how the loop is actually going.
+
+A small number of things are genuinely load-bearing and should not bend, because the loop stops being honest or safe without them:
+
+- **Independence** — a re-review never sees what the previous pass changed.
+- **You coordinate, the subagents do the work** — with the one exception of diagnosing the loop's own health (below).
+- **Git safety** — don't run the loop over a dirty tree or without version control to fall back on.
+- **Don't fake "clean"** — never weaken or skip tests, or suppress findings, to make a pass look greener than it is.
+
+Hold those firm. Treat the rest as guidance, and exercise judgment freely — including reshaping the loop mid-run if the situation calls for it.
+
 ## How it works
 
 ```
@@ -49,7 +62,7 @@ Check these before starting the loop. Each phase commits, so the target repo mus
 
 ## The loop, in brief
 
-Maintain `iteration` starting at 1.
+This is the default shape of a run. Follow it unless you have a reason not to; the reasons are yours to weigh.
 
 1. **Review.** Spawn a fresh Reviewer subagent (read-only, full broad scope). It writes `.bugloop/iteration-NN/review.md` and returns a severity-bucketed summary. The Reviewer is given **only the repo** — never the prior plan or implementation report.
 2. **Terminate, interrupt, or continue?** Read the review summary and compare it against earlier iterations' findings.
@@ -59,9 +72,9 @@ Maintain `iteration` starting at 1.
    - Else continue.
 3. **Plan.** Spawn a Planner subagent given **only `review.md`**. It writes `.bugloop/iteration-NN/plan.md` — an ordered fix plan addressing the blocking findings (and any lower-severity ones cheap to fix alongside).
 4. **Implement.** Spawn an Implementer subagent given **only `plan.md`**. It makes the changes, runs the test suite, and on green commits with a clear message. It writes `.bugloop/iteration-NN/implementation.md` (what changed, test result, commit hash). If tests fail and it cannot fix them, it halts — see below.
-5. **Advance.** `iteration += 1`, create the next iteration folder, update `status.md`, append to `log.md`, and go to step 1 with a brand-new Reviewer.
+5. **Advance.** Move to the next iteration, create its folder, update `status.md`, append to `log.md`, and go back to step 1 with a brand-new Reviewer.
 
-The orchestrator stays lightweight: spawn subagent, read its summary, update state, decide. Push the heavy reading and editing into the subagents so each gets clean, focused context. Do not pull whole files into the orchestrator's own context to "double-check" — that defeats the design and bloats the loop.
+Keep yourself lightweight through all of this: spawn, read the summary, update state, decide. The heavy reading and editing lives in the subagents so each gets clean, focused context — pulling whole source files into your own context to "double-check" defeats the design and fills the window. (Reading across iterations to judge the loop's health is the deliberate exception — see below.)
 
 ## Termination
 
