@@ -4,6 +4,8 @@ Three distinct roles. The Reviewer runs once per iteration (its run on iteration
 
 Spawn each as a fresh subagent every time. Never continue a previous subagent across phases — fresh context per phase is the point. Suggested `subagent_type`: a read-only explorer for the Reviewer (it must not edit), `general-purpose` for the Planner and Implementer.
 
+The briefs below are a baseline, not a script — see "Adapting the briefs" at the end for what you may change and what you must not.
+
 ## The independence rule
 
 This is the load-bearing constraint of the whole skill:
@@ -69,3 +71,20 @@ A halt from the Implementer (unfixable tests, plan contradicts the actual code) 
 - After **Implement**: read the commit hash and test result. If the Implementer halted, interrupt. Otherwise advance the iteration.
 
 Keep the orchestrator's own reading minimal — summaries and the cross-iteration diff of findings, not full source files.
+
+## Adapting the briefs
+
+The briefs above are a starting point. The orchestrator may, and should, tailor a subagent's prompt whenever it would make the phase land better — the orchestrator is the only component that has seen the repo's shape and the loop's history, so it's best placed to sharpen the next brief. Reasons to adjust:
+
+- **Fit the repo.** Inject the language/framework, the actual test command, build quirks, the areas that matter most, conventions the subagent should follow. A brief that names `src/parser.rs` and `cargo test` beats a generic one.
+- **Respond to the loop's history.** If a finding keeps recurring, tell the next Reviewer to scrutinize that area and confirm whether the prior fix actually holds. If the Implementer halted on an environment issue, tell the next one how to work around it. If reviews are noisy with low-value nits, tighten the severity guidance or narrow the scope for a pass.
+- **Unblock a stuck subagent.** Re-brief with more context, a tighter scope, a smaller bite of the plan, or an explicit constraint — before deciding the situation is an interrupt. Re-briefing is the orchestrator's first lever; interrupting the user is the next one.
+- **Apply the user's configuration.** Fold in the chosen scope, block severity, and any focus the user asked for.
+
+What you must **not** change, in any brief — these are the invariants the loop is built on:
+
+- **Independence.** Never give the Reviewer the prior review, the plan, or the implementation report. Never tell it what changed. Cold eyes, repo only.
+- **Role boundaries.** The Reviewer doesn't fix; the Planner doesn't re-review or hunt for new bugs; the Implementer doesn't re-plan or expand scope or weaken tests to force a pass.
+- **Output contracts.** Each subagent still writes its designated `.bugloop/` file in the format in `state.md` and returns the expected summary, so the orchestrator and the next phase can consume it.
+
+Tailoring within those bounds is encouraged. Crossing them breaks the loop's honesty or its plumbing — that's not adaptation, it's a different (worse) skill. When you do adapt a brief for a reason worth remembering (a recurring finding, a known workaround), note it in `log.md` so the rationale survives a resume.

@@ -44,7 +44,7 @@ Check these before starting the loop. Each phase commits, so the target repo mus
    - If present with a `status.md` showing a loop in progress: **resume** from the recorded phase/iteration. Do not restart from iteration 1. See `state.md`.
    - If absent: this is a fresh run. Create `.bugloop/` and an iteration-1 folder.
 3. Read `state.md` before creating or editing any loop-state files.
-4. Read `subagents.md` for the exact brief to give each subagent. Do not improvise the briefs — they encode the independence and output-format rules the loop depends on.
+4. Read `subagents.md` for the brief to give each subagent. The briefs there are the baseline; you may tailor them to the repo and the situation (see "Adapting the briefs" in `subagents.md`) as long as you preserve the invariants they encode — independence, role boundaries, and output format.
 5. Start the loop.
 
 ## The loop, in brief
