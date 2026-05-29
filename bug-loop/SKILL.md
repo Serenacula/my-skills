@@ -76,6 +76,16 @@ This is the default shape of a run. Follow it unless you have a reason not to; t
 
 Keep yourself lightweight through all of this: spawn, read the summary, update state, decide. The heavy reading and editing lives in the subagents so each gets clean, focused context — pulling whole source files into your own context to "double-check" defeats the design and fills the window. (Reading across iterations to judge the loop's health is the deliberate exception — see below.)
 
+### Scaling out a phase
+
+A phase doesn't have to be one subagent. When a single subagent would be stretched thin — a large repo, many independent modules, findings clustered in unrelated areas — fan the phase out across several, running in parallel where the work is independent. This is encouraged for big projects; use your judgment on when it earns its keep.
+
+- **Review** parallelizes the most naturally: give each Reviewer a slice of the codebase (by module, directory, or concern), then merge their findings into the single `review.md`. The independence rule is per-Reviewer — none of them sees prior changes.
+- **Implement** can parallelize too, but only across **non-overlapping files** — two subagents editing the same file will clobber each other, and concurrent commits race. Partition by area, or serialize the steps that touch shared code. When in doubt, keep implementation single-threaded; correctness beats speed here.
+- **Plan** is usually one subagent, but a large finding set can be split by area and the plans concatenated.
+
+However you fan out, the phase still produces the one artifact the next phase expects (`review.md`, `plan.md`, `implementation.md`) and still respects the invariants. Merging the parallel results into that artifact is the orchestrator's job — a coordination task, not "doing the work." See `subagents.md` for the mechanics.
+
 ## Termination
 
 The loop ends in exactly one of three ways, and you must say which:

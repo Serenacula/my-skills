@@ -72,6 +72,16 @@ A halt from the Implementer (unfixable tests, plan contradicts the actual code) 
 
 Keep the orchestrator's own reading minimal — summaries and the cross-iteration diff of findings, not full source files.
 
+## Running a phase in parallel
+
+For a large repo, a phase can be several subagents instead of one (see "Scaling out a phase" in SKILL.md). The role rules and invariants are unchanged; you're just splitting the work and merging the result.
+
+- **Reviewers in parallel.** Give each one a defined slice (a set of directories, a module, or a concern like "security across the whole repo") and tell it to stay in its slice so coverage doesn't overlap or gap. Each is still cold — repo only, no prior review or changes. As they return, merge their findings into a single `review.md`: concatenate, renumber ids so they're unique, and de-duplicate anything two reviewers both caught. The severity summary you act on is over the merged set.
+- **Implementers in parallel.** Only safe across non-overlapping files. Partition `plan.md` into independent batches by area and hand each batch to its own Implementer, or keep it serial if steps share code. Watch the commits: either have each Implementer commit its own batch (distinct files, no race) or have them report changes and let the orchestrator coordinate a single commit. Never let two Implementers edit the same file in the same pass. Merge their reports into one `implementation.md`.
+- **Planner.** Usually one. If you split it by area, concatenate the partial plans into a single ordered `plan.md` and reconcile any steps that touch shared files so the Implementer phase can partition cleanly.
+
+Merging the parallel outputs into the one per-phase artifact is orchestrator coordination, not doing the work — it's the same as reading a single subagent's summary, just stitched. Keep the stitching mechanical; don't start rewriting findings or fixes yourself.
+
 ## Adapting the briefs
 
 The briefs above are a starting point. The orchestrator may, and should, tailor a subagent's prompt whenever it would make the phase land better — the orchestrator is the only component that has seen the repo's shape and the loop's history, so it's best placed to sharpen the next brief. Reasons to adjust:
