@@ -1,13 +1,13 @@
 # Loop state
 
-All loop state lives in `.bugloop/` at the repo root. It exists so the loop survives a compaction or interruption and can be resumed without redoing committed passes, and so the orchestrator can compare findings across iterations to detect stagnation.
+All loop state lives in `.claude/bugloop/` at the repo root. It exists so the loop survives a compaction or interruption and can be resumed without redoing committed passes, and so the orchestrator can compare findings across iterations to detect stagnation.
 
-Keep `.bugloop/` out of version control so it never lands in a fix commit. Prefer adding it to `.git/info/exclude` — that ignores it locally without modifying any tracked file, so the clean-tree precondition stays satisfied. Only edit the tracked `.gitignore` if the user explicitly wants that, and if so, the orchestrator commits that one-line change as a setup commit *before* iteration 1, so it doesn't dirty the tree or get folded into a fix commit. (If the user wants the audit trail committed instead, skip the ignore entirely.)
+Keep `.claude/bugloop/` out of version control so it never lands in a fix commit. Prefer adding it to `.git/info/exclude` — that ignores it locally without modifying any tracked file, so the clean-tree precondition stays satisfied. Only edit the tracked `.gitignore` if the user explicitly wants that, and if so, the orchestrator commits that one-line change as a setup commit *before* iteration 1, so it doesn't dirty the tree or get folded into a fix commit. (If the user wants the audit trail committed instead, skip the ignore entirely.)
 
 ## Directory layout
 
 ```
-.bugloop/
+.claude/bugloop/
   status.md                 current iteration, phase, termination state
   log.md                    append-only event log
   iteration-01/
@@ -112,7 +112,7 @@ Default block severity is `high`: the loop runs while any critical/high finding 
 
 ## Resumption
 
-On invocation, if `.bugloop/status.md` exists and `state: running`:
+On invocation, if `.claude/bugloop/status.md` exists and `state: running`:
 
 1. Read `status.md` to learn the iteration and phase.
 2. Read `log.md` to see what already happened (don't duplicate its entries).

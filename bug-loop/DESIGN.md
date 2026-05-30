@@ -48,7 +48,7 @@ Evolution Log, field feedback: iteration 2's cold reviewer caught a name-collisi
 iteration 1 missed on essentially the same script).
 
 *Known leak channels we explicitly close* (added after review — see §4): the
-`.bugloop/` directory on disk (holds every prior artifact) and git history
+`.claude/bugloop/` directory on disk (holds every prior artifact) and git history
 (`git log`/`git diff`, where commit messages spell out the last pass's changes by
 finding id). The Reviewer brief forbids reading both. Independence is leaky by default;
 it has to be actively defended.
@@ -89,7 +89,7 @@ look greener than it is. A failing suite is a real signal — that's a halt, not
 - **Phases:** Review (fresh, read-only) → Plan (sees only `review.md`) → Implement
   (sees only `plan.md`, runs tests, commits on green) → re-review (next iteration's
   Review).
-- **Artifacts per iteration**, under `.bugloop/iteration-NN/`: `review.md`, `plan.md`,
+- **Artifacts per iteration**, under `.claude/bugloop/iteration-NN/`: `review.md`, `plan.md`,
   `implementation.md`. Plus top-level `status.md` (resume snapshot) and `log.md`
   (append-only event log).
 - **Termination, exactly one of:** *Solid* (fresh review, confirmed by a second when a
@@ -125,7 +125,7 @@ sub-agent to review a repo for bugs, then a subagent to create a plan to fix tho
 then a subagent to implement the plan, then another subagent to review the code for bugs
 again, and keep the loop going until it is solid."* The root commit turned that into the
 four-phase loop, the independence rule, the orchestrator/subagent split, git safety, the
-severity-gated termination with a hard cap, and the `.bugloop/` state files.
+severity-gated termination with a hard cap, and the `.claude/bugloop/` state files.
 
 Design decisions made during the build (some proposed and confirmed, some asked for
 mid-stream), with their reasoning:
@@ -201,8 +201,8 @@ stitched — so it doesn't violate 2.2. (The original fan-out text carried the
 A structured self-review of the skill surfaced nine issues. Acted on most; deliberately
 left one to judgment. The concrete fixes:
 
-1. **Closed the `.bugloop/` independence leak.** The Reviewer brief now forbids reading
-   the `.bugloop/` directory. This was the most serious hole: artifacts sit in the repo
+1. **Closed the `.claude/bugloop/` independence leak.** The Reviewer brief now forbids reading
+   the `.claude/bugloop/` directory. This was the most serious hole: artifacts sit in the repo
    root, so a cold reviewer scanning the tree would read the prior review and the list of
    what just changed. Independence was leaky by default.
 2. **Closed the git-history leak.** The Reviewer brief now forbids using `git log`/`git
@@ -303,6 +303,15 @@ Reference material (`state.md` formats, the copy-ready briefs) was deliberately 
 length: it's data the model consumes, not over-prescription of judgment. The guard for
 future edits: prefer one clear canonical statement plus pointers over restating a rule in
 every section that touches it.
+
+### E8 — Move the workspace under `.claude/`
+The loop's state directory was renamed from `.bugloop/` to `.claude/bugloop/` at the
+user's request, to namespace it under the conventional `.claude/` directory rather than
+litter the repo root. Purely a path change — no behavioural difference. The VCS-exclude
+guidance (`.git/info/exclude`) and the independence rule (the Reviewer must ignore the
+workspace directory) carry over unchanged to the new path. This doc and the skill files
+use `.claude/bugloop/` throughout; the original `.bugloop/` name is recorded here for
+provenance, since earlier entries (E4, E5) describe changes that landed under the old name.
 
 ---
 

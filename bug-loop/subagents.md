@@ -10,7 +10,7 @@ The briefs below are a baseline, not a script — see "Adapting the briefs" at t
 
 This is the load-bearing constraint of the whole skill:
 
-- The **Reviewer** is given **only the repository** and the scope/severity instructions. It is never told what the previous iteration changed, never shown `plan.md` or `implementation.md`, and never shown the previous `review.md`. Cold eyes every time. Two channels leak prior changes if you let them, and the Reviewer must be told to avoid both: the `.bugloop/` directory (it holds every prior review, plan, and implementation report) and recent git history (`git log`/`git diff` spells out exactly what the last pass changed, by finding id, in the commit messages). A Reviewer that reads either is no longer cold.
+- The **Reviewer** is given **only the repository** and the scope/severity instructions. It is never told what the previous iteration changed, never shown `plan.md` or `implementation.md`, and never shown the previous `review.md`. Cold eyes every time. Two channels leak prior changes if you let them, and the Reviewer must be told to avoid both: the `.claude/bugloop/` directory (it holds every prior review, plan, and implementation report) and recent git history (`git log`/`git diff` spells out exactly what the last pass changed, by finding id, in the commit messages). A Reviewer that reads either is no longer cold.
 - The **Planner** is given **only the current `review.md`**. It does not re-review; it plans fixes for findings already surfaced.
 - The **Implementer** is given **only the current `plan.md`**. It does not re-plan or hunt for new bugs; it executes the plan and verifies with tests.
 
@@ -19,24 +19,24 @@ The orchestrator — not any subagent — is the only component that sees across
 ## Reviewer
 
 **Input:** the repo, the scope, the severity scale (from `state.md`).
-**Output:** writes `.bugloop/iteration-NN/review.md`; returns a short severity-bucketed summary to the orchestrator.
+**Output:** writes `.claude/bugloop/iteration-NN/review.md`; returns a short severity-bucketed summary to the orchestrator.
 
 Brief to give it:
 
 > You are an independent code reviewer. Review this repository for issues across these categories: **correctness** (logic errors, crashes, unhandled edge cases, broken behavior, race conditions), **security** (injection, auth/authz gaps, unsafe input handling, secret exposure), **performance** (needless work, pathological complexity, resource leaks), and **maintainability** (dead code, dangerous duplication, confusing structure that invites bugs).
 >
-> You have no knowledge of any prior review or any changes anyone has made — review the code as it stands, cold. Two hard constraints on what you read: (a) ignore the `.bugloop/` directory entirely — it is loop bookkeeping, not project code; (b) review the working tree as it is now, and do not inspect git history (`git log`, `git diff`, `git show`) to infer recent changes. Both would tell you what an earlier pass did and destroy the cold-eyes property this review depends on.
+> You have no knowledge of any prior review or any changes anyone has made — review the code as it stands, cold. Two hard constraints on what you read: (a) ignore the `.claude/bugloop/` directory entirely — it is loop bookkeeping, not project code; (b) review the working tree as it is now, and do not inspect git history (`git log`, `git diff`, `git show`) to infer recent changes. Both would tell you what an earlier pass did and destroy the cold-eyes property this review depends on.
 >
 > For each finding, record: a short stable **id**, **location** (`path:line`), **severity** (critical / high / medium / low — see scale), **category**, a one-line **description**, **why it matters**, and a **suggested direction** for the fix (not a full implementation). Prefer precise, verifiable findings over speculation; if you're unsure something is a real bug, say so and rate it low.
 >
-> Write the findings to `.bugloop/iteration-NN/review.md` in the format in `state.md`. Then return to me a summary: counts per severity and the one-line description of each critical/high finding.
+> Write the findings to `.claude/bugloop/iteration-NN/review.md` in the format in `state.md`. Then return to me a summary: counts per severity and the one-line description of each critical/high finding.
 
 The Reviewer must **not** edit project files. If you used a strictly read-only agent that can't write even the review file, have it return the findings and let the orchestrator write `review.md`.
 
 ## Planner
 
 **Input:** the current `review.md`.
-**Output:** writes `.bugloop/iteration-NN/plan.md`; returns a one-line summary.
+**Output:** writes `.claude/bugloop/iteration-NN/plan.md`; returns a one-line summary.
 
 Brief to give it:
 
@@ -44,14 +44,14 @@ Brief to give it:
 >
 > For each plan step: the **finding id(s)** it addresses, the **files** it touches, the **change** in concrete terms, and any **risk** or test that should confirm it. When the review's suggested direction offered more than one approach, or the fix is non-trivial, note **which approach you chose and one line on why** — so the decision is visible and reproducible instead of buried in the diff. Order steps so dependencies and the riskiest changes come first. If two findings conflict or a finding can't be fixed without a decision the review doesn't settle, flag it explicitly rather than guessing.
 >
-> Write the plan to `.bugloop/iteration-NN/plan.md` per `state.md`.
+> Write the plan to `.claude/bugloop/iteration-NN/plan.md` per `state.md`.
 
 If the Planner reports that the findings can't be planned without user input (genuine ambiguity, conflicting requirements), that is an interrupt condition — surface it; don't have the Implementer guess.
 
 ## Implementer
 
 **Input:** the current `plan.md`.
-**Output:** writes `.bugloop/iteration-NN/implementation.md`; returns commit hash + test result.
+**Output:** writes `.claude/bugloop/iteration-NN/implementation.md`; returns commit hash + test result.
 
 Brief to give it:
 
@@ -60,7 +60,7 @@ Brief to give it:
 > - If tests pass: commit with a clear conventional-commit message summarizing the fixes (reference the finding ids). Report the commit hash.
 > - If tests fail: debug and fix. If you genuinely cannot get them green after a focused effort, **stop** and report exactly what failed, what you tried, and why you're stuck. Do not comment out, skip, or weaken tests to force a pass.
 >
-> Write a report to `.bugloop/iteration-NN/implementation.md`: which plan steps you completed, what you changed, the test result, the commit hash, and anything you noticed but did not fix (so the next review can catch it). Do not edit any file under `.bugloop/` except your own `implementation.md`.
+> Write a report to `.claude/bugloop/iteration-NN/implementation.md`: which plan steps you completed, what you changed, the test result, the commit hash, and anything you noticed but did not fix (so the next review can catch it). Do not edit any file under `.claude/bugloop/` except your own `implementation.md`.
 
 A halt from the Implementer (unfixable tests, plan contradicts the actual code) bubbles straight up to the user — see SKILL.md "When to interrupt."
 
@@ -98,6 +98,6 @@ What you must **not** change, in any brief — these are the invariants the loop
 
 - **Independence.** Never give the Reviewer the prior review, the plan, or the implementation report. Never tell it what changed. Cold eyes, repo only.
 - **Role boundaries.** The Reviewer doesn't fix; the Planner doesn't re-review or hunt for new bugs; the Implementer doesn't re-plan or expand scope or weaken tests to force a pass.
-- **Output contracts.** Each subagent still writes its designated `.bugloop/` file in the format in `state.md` and returns the expected summary, so the orchestrator and the next phase can consume it.
+- **Output contracts.** Each subagent still writes its designated `.claude/bugloop/` file in the format in `state.md` and returns the expected summary, so the orchestrator and the next phase can consume it.
 
 Tailoring within those bounds is encouraged. Crossing them breaks the loop's honesty or its plumbing — that's not adaptation, it's a different (worse) skill. When you do adapt a brief for a reason worth remembering (a recurring finding, a known workaround), note it in `log.md` so the rationale survives a resume.

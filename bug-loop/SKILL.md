@@ -54,9 +54,9 @@ Check these before starting the loop. Each phase commits, so the target repo mus
 ## When the user invokes this skill
 
 1. Verify preconditions above.
-2. Check for an existing `.bugloop/` directory in the repo root.
+2. Check for an existing `.claude/bugloop/` directory in the repo root.
    - If present with a `status.md` showing a loop in progress: **resume** from the recorded phase/iteration. Do not restart from iteration 1. See `state.md`.
-   - If absent: this is a fresh run. Create `.bugloop/` and an iteration-1 folder.
+   - If absent: this is a fresh run. Create `.claude/bugloop/` and an iteration-1 folder.
 3. Read `state.md` before creating or editing any loop-state files.
 4. Read `subagents.md` for the brief to give each subagent. The briefs there are the baseline; you may tailor them to the repo and the situation (see "Adapting the briefs" in `subagents.md`) as long as you preserve the invariants they encode — independence, role boundaries, and output format.
 5. Start the loop.
@@ -65,7 +65,7 @@ Check these before starting the loop. Each phase commits, so the target repo mus
 
 This is the default shape of a run. Follow it unless you have a reason not to; the reasons are yours to weigh.
 
-1. **Review.** Spawn a fresh Reviewer subagent (read-only, full broad scope). It writes `.bugloop/iteration-NN/review.md` and returns a severity-bucketed summary. The Reviewer is given **only the repo** — never the prior plan or implementation report.
+1. **Review.** Spawn a fresh Reviewer subagent (read-only, full broad scope). It writes `.claude/bugloop/iteration-NN/review.md` and returns a severity-bucketed summary. The Reviewer is given **only the repo** — never the prior plan or implementation report.
 2. **Terminate, interrupt, or continue?** Read the review summary and compare it against earlier iterations' findings.
    - If there are no findings at or above the **block severity** (default `high`):
      - If no fix pass has run yet this loop (the very first review came back clean) → the repo is **solid** as-is. Stop and report.
@@ -73,8 +73,8 @@ This is the default shape of a run. Follow it unless you have a reason not to; t
    - Else if the number of **fix passes already completed** has reached **max iterations** (default `5`) → stop and report: cap reached with unresolved findings listed. (The cap counts plan+implement passes, not reviews; the terminating review doesn't consume one. See Configuration.)
    - Else if the loop looks unhealthy (stagnating, oscillating, a subagent stuck) → **interrupt** — see "Orchestrator role and when to interrupt".
    - Else continue.
-3. **Plan.** Spawn a Planner subagent given **only `review.md`**. It writes `.bugloop/iteration-NN/plan.md` — an ordered fix plan addressing the blocking findings (and any lower-severity ones cheap to fix alongside).
-4. **Implement.** Spawn an Implementer subagent given **only `plan.md`**. It makes the changes, runs the test suite, and on green commits with a clear message. It writes `.bugloop/iteration-NN/implementation.md` (what changed, test result, commit hash). If tests fail and it cannot fix them, it halts — see below.
+3. **Plan.** Spawn a Planner subagent given **only `review.md`**. It writes `.claude/bugloop/iteration-NN/plan.md` — an ordered fix plan addressing the blocking findings (and any lower-severity ones cheap to fix alongside).
+4. **Implement.** Spawn an Implementer subagent given **only `plan.md`**. It makes the changes, runs the test suite, and on green commits with a clear message. It writes `.claude/bugloop/iteration-NN/implementation.md` (what changed, test result, commit hash). If tests fail and it cannot fix them, it halts — see below.
 5. **Advance.** Move to the next iteration, create its folder, update `status.md`, append to `log.md`, and go back to step 1 with a brand-new Reviewer.
 
 Keep yourself lightweight through all of this: spawn, read the summary, update state, decide — and narrate crisply (state the phase, spawn, report the one-line result, move on), not a paragraph before each subagent. The heavy reading and editing lives in the subagents; pulling whole source files into your own context to "double-check" defeats the design and fills the window. (The one deliberate exception — reading across iterations to judge the loop's health — is "Orchestrator role and when to interrupt" below.)
@@ -152,4 +152,4 @@ If the user gave none of these, state the defaults you're using in one line befo
 Read on demand, not all upfront:
 
 - `subagents.md` — the three subagent briefs (Reviewer, Planner, Implementer), their exact inputs/outputs, the independence rule, and copy-ready prompt templates. Read before spawning any subagent.
-- `state.md` — the `.bugloop/` directory layout, file formats (`status.md`, `log.md`, `review.md`, `plan.md`, `implementation.md`), the severity scale, and resumption discipline. Read before touching loop state.
+- `state.md` — the `.claude/bugloop/` directory layout, file formats (`status.md`, `log.md`, `review.md`, `plan.md`, `implementation.md`), the severity scale, and resumption discipline. Read before touching loop state.
