@@ -18,7 +18,7 @@ Keep `.bugloop/` out of version control so it never lands in a fix commit. Prefe
     ...
 ```
 
-Iteration folders are numbered zero-padded (`iteration-01`, `iteration-02`). A folder may contain only `review.md` if the loop terminated at that review.
+Iteration folders are numbered zero-padded (`iteration-01`, `iteration-02`). A folder may contain only `review.md` — either because the loop terminated at that review, or because it's a confirming review (the independent second look before declaring solid; see SKILL.md termination). A review-only iteration consumes no fix pass against the cap.
 
 ## status.md
 

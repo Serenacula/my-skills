@@ -276,6 +276,34 @@ Its points, and how each was handled:
    *Fix:* a "Scaling down" section (fewer iterations, correctness-focused scope, no
    fan-out) complementing "Scaling out," invariants unchanged.
 
+### E7 — Trim redundancy to match the skill's own ethos
+An overall review observed that the skill had grown to ~396 lines and was stating its
+core rules five-to-seven times each (independence ×7, coordinate-don't-do-the-work ×5).
+That repetition is itself a mild contradiction of E3's principle: hammering a capable
+model with the same rule repeatedly signals distrust and is the over-prescriptive
+register the skill is supposed to avoid. A **conservative** trim followed (the framing
+and all reference material were already sound, so this targeted redundancy only, not
+thoroughness):
+
+- **Removed the Anti-patterns section.** Of its seven bullets, five were verbatim
+  restatements of rules stated elsewhere (independence, coordinate-don't-work, cap
+  required, don't-fake-clean, don't-restart-on-resume). The two with unique behavioral
+  content were folded in: "verbose narration" into the loop's lightweight-orchestrator
+  paragraph, "looping on style" into the `block severity` config bullet.
+- **De-duplicated coordinate-don't-do-the-work.** The point-of-use reminder in the loop
+  now references the canonical "Orchestrator role and when to interrupt" section instead
+  of re-explaining the health-check exception.
+- **Fixed two content gaps found while reading:** the confirming review (E5/#6) had no
+  home in the state model — it's now specified as a review-only iteration that consumes
+  no fix pass and resumes cleanly; and a stray "clean" (the wording E5 had walked back
+  elsewhere) was corrected to "solid (no blocking findings)."
+
+*Intent:* shorter **and** more faithful to E3 — no information was lost, only repetition.
+Reference material (`state.md` formats, the copy-ready briefs) was deliberately left at
+length: it's data the model consumes, not over-prescription of judgment. The guard for
+future edits: prefer one clear canonical statement plus pointers over restating a rule in
+every section that touches it.
+
 ---
 
 ## 5. Open questions / deferred decisions

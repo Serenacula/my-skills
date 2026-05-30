@@ -40,7 +40,7 @@ Hold those firm. Treat the rest as guidance, and exercise judgment freely — in
       SOLID — report
 ```
 
-Every iteration **begins** with a review. The review of iteration N is, by construction, the independent re-review of iteration N-1's fixes. The termination check happens right after each review. So the very first review either finds work to do or declares the repo already clean.
+Every iteration **begins** with a review. The review of iteration N is, by construction, the independent re-review of iteration N-1's fixes. The termination check happens right after each review. So the very first review either finds work to do or declares the repo already solid (no blocking findings).
 
 ## Preconditions
 
@@ -69,7 +69,7 @@ This is the default shape of a run. Follow it unless you have a reason not to; t
 2. **Terminate, interrupt, or continue?** Read the review summary and compare it against earlier iterations' findings.
    - If there are no findings at or above the **block severity** (default `high`):
      - If no fix pass has run yet this loop (the very first review came back clean) → the repo is **solid** as-is. Stop and report.
-     - Otherwise a clean review is one stochastic sample, and it's reviewing code a previous pass just changed. Run **one confirming review** — another fresh, independent Reviewer — before declaring victory. If it's also clean → **solid**. If it surfaces blocking findings the first one missed, treat them as the current review and continue the loop. (Skip the confirming review only if the user explicitly opted for speed over certainty.)
+     - Otherwise a clean review is one stochastic sample, and it's reviewing code a previous pass just changed. Run **one confirming review** — another fresh, independent Reviewer — before declaring victory. Record it as its own review-only next iteration (a fresh `iteration-NN/` with just `review.md`, no plan/implement), so it doesn't consume a fix pass and a mid-confirmation resume re-enters cleanly. If it's also clean → **solid**. If it surfaces blocking findings the first one missed, treat them as the current review and continue the loop. (Skip the confirming review only if the user explicitly opted for speed over certainty.)
    - Else if the number of **fix passes already completed** has reached **max iterations** (default `5`) → stop and report: cap reached with unresolved findings listed. (The cap counts plan+implement passes, not reviews; the terminating review doesn't consume one. See Configuration.)
    - Else if the loop looks unhealthy (stagnating, oscillating, a subagent stuck) → **interrupt** — see "Orchestrator role and when to interrupt".
    - Else continue.
@@ -77,7 +77,7 @@ This is the default shape of a run. Follow it unless you have a reason not to; t
 4. **Implement.** Spawn an Implementer subagent given **only `plan.md`**. It makes the changes, runs the test suite, and on green commits with a clear message. It writes `.bugloop/iteration-NN/implementation.md` (what changed, test result, commit hash). If tests fail and it cannot fix them, it halts — see below.
 5. **Advance.** Move to the next iteration, create its folder, update `status.md`, append to `log.md`, and go back to step 1 with a brand-new Reviewer.
 
-Keep yourself lightweight through all of this: spawn, read the summary, update state, decide. The heavy reading and editing lives in the subagents so each gets clean, focused context — pulling whole source files into your own context to "double-check" defeats the design and fills the window. (Reading across iterations to judge the loop's health is the deliberate exception — see below.)
+Keep yourself lightweight through all of this: spawn, read the summary, update state, decide — and narrate crisply (state the phase, spawn, report the one-line result, move on), not a paragraph before each subagent. The heavy reading and editing lives in the subagents; pulling whole source files into your own context to "double-check" defeats the design and fills the window. (The one deliberate exception — reading across iterations to judge the loop's health — is "Orchestrator role and when to interrupt" below.)
 
 ### Scaling out a phase
 
@@ -141,7 +141,7 @@ When you interrupt: set `state: paused` (or `halted`) in `status.md` with a one-
 Optional arguments the user may pass; otherwise use the defaults:
 
 - **max iterations** (default `5`) — hard cap on fix passes, where one fix pass is a single plan+implement cycle. Reviews are not counted, so a run can do up to `max iterations` fix passes plus the reviews that bracket them (including the final terminating review and any confirming review). The loop's safety net against thrashing.
-- **block severity** (default `high`) — the threshold that keeps the loop running. Findings below it are reported but don't block termination. Set to `medium` for a more aggressive pass, `critical` for triage-only. This is what keeps a *broad*-scope review convergent: maintainability and style findings rarely hit zero, so the loop keys off severity, not raw count.
+- **block severity** (default `high`) — the threshold that keeps the loop running. Findings below it are reported but don't block termination — never let a low-severity nitpick drive another iteration. Set to `medium` for a more aggressive pass, `critical` for triage-only. This is what keeps a *broad*-scope review convergent: maintainability and style findings rarely hit zero, so the loop keys off severity, not raw count.
 - **scope** (default `broad`) — what the Reviewer hunts: correctness, security, performance, and maintainability. Narrow it (e.g. correctness-only) for a faster, tighter loop.
 - **commit** (default `on`) — commit after each green implement phase. Leave on unless the user wants a single squashed change at the end.
 
@@ -153,13 +153,3 @@ Read on demand, not all upfront:
 
 - `subagents.md` — the three subagent briefs (Reviewer, Planner, Implementer), their exact inputs/outputs, the independence rule, and copy-ready prompt templates. Read before spawning any subagent.
 - `state.md` — the `.bugloop/` directory layout, file formats (`status.md`, `log.md`, `review.md`, `plan.md`, `implementation.md`), the severity scale, and resumption discipline. Read before touching loop state.
-
-## Anti-patterns
-
-- **Reviewing your own fixes.** Feeding the implementer's report or the fix plan into the next Reviewer. The re-review must be cold — repo only. This is the single most important rule; violating it is how the loop fools itself into declaring victory.
-- **Doing the work in the orchestrator.** Reading and editing files yourself instead of delegating. The orchestrator coordinates; the subagents do. Pulling everything into your own context destroys the context-hygiene benefit and fills the window.
-- **No cap, or ignoring it.** Letting the loop run unbounded "until perfect." Broad-scope reviews never hit zero findings; the severity gate and the cap are both required.
-- **Looping on style.** Treating every low-severity nitpick as blocking. Report them; don't let them drive iterations.
-- **Skipping tests or loosening them to pass.** A failing suite is a real signal. Don't comment out tests or weaken assertions to get a green commit — that's a halt, not a fix.
-- **Restarting on resume.** Re-running from iteration 1 after a compaction or interruption instead of reading `status.md` and continuing. Re-doing committed passes wastes work and muddies history.
-- **Verbose narration.** The user wants the loop to run and a crisp summary at the end, not a paragraph before each subagent. State the phase, spawn, report the result line, move on.
