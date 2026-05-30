@@ -44,7 +44,7 @@ marking its own homework; the independence is the signal.
 
 ### 2.3 Non-mutating
 The repository under review is never changed. Verification artifacts (including repro
-tests) live in `.bugreview/`; any scaffolding that has to sit in the project tree to run is
+tests) live in `.claude/bugreview/`; any scaffolding that has to sit in the project tree to run is
 removed afterward; tracked files are identical at the end. *Why:* a review you can run
 without fear is more useful, and it removes the clean-tree/commit preconditions bug-loop
 needs. It also means git is optional here.
@@ -70,7 +70,7 @@ can trust; a dishonest one is worse than none.
   test) when the repo allows, **trace** (concrete code-path argument) otherwise. Both can
   earn "verified"; the report records which method.
 - **Verdicts:** verified / unverified / refuted, each with evidence or a reason.
-- **Workspace:** `.bugreview/` holds lens files, the merged `candidates.md`, per-finding
+- **Workspace:** `.claude/bugreview/` holds lens files, the merged `candidates.md`, per-finding
   verification records, `status.md` for resume, and `report.md` (the deliverable).
 - **Scope is bugs, not style.** Maintainability/naming nits are dropped at merge unless
   they're a latent bug.
@@ -123,6 +123,13 @@ Other decisions made during the build, with reasoning:
 - **Built lean from the start**, applying bug-loop's E7 lesson: one canonical statement of
   each invariant plus pointers, no anti-patterns restatement section, reference material
   (formats, briefs) kept at length because it's data the model consumes.
+
+### E2 — Move the workspace under `.claude/`
+Immediately after E1, the workspace was renamed from `.bugreview/` to `.claude/bugreview/`
+at the user's request (the same rename applied to bug-loop's `.bugloop/` → `.claude/bugloop/`),
+to namespace it under `.claude/` rather than the repo root. Purely a path change; the
+non-mutation invariant and VCS-exclude guidance are unaffected. The original `.bugreview/`
+name (commit `d1944e5`) is recorded here for provenance.
 
 ## 5. Open questions / deferred decisions
 

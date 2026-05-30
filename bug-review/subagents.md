@@ -1,6 +1,6 @@
 # Subagent briefs
 
-Two roles. **Reviewers** (one per lens) run in parallel at the start, each cold and independent. **Verifiers** run after the merge, substantiating the candidate findings. Spawn each as a fresh subagent; `general-purpose` suits both. A Reviewer must not edit project files; a Verifier may create scratch/repro files only under `.bugreview/` (or a temp dir) and must leave the repo's tracked files unchanged.
+Two roles. **Reviewers** (one per lens) run in parallel at the start, each cold and independent. **Verifiers** run after the merge, substantiating the candidate findings. Spawn each as a fresh subagent; `general-purpose` suits both. A Reviewer must not edit project files; a Verifier may create scratch/repro files only under `.claude/bugreview/` (or a temp dir) and must leave the repo's tracked files unchanged.
 
 The briefs below are a baseline, not a script — see "Adapting the briefs" at the end.
 
@@ -16,24 +16,24 @@ The orchestrator is the only component that sees everything — all lenses, all 
 ## Reviewer (one per lens)
 
 **Input:** the whole repo, this lens's mandate, the severity scale (from `workspace.md`).
-**Output:** writes `.bugreview/lenses/<lens>.md`; returns a short severity-bucketed summary.
+**Output:** writes `.claude/bugreview/lenses/<lens>.md`; returns a short severity-bucketed summary.
 
 Brief to give it (fill in `<lens mandate>`):
 
 > You are an independent code reviewer doing a single-lens pass over this whole repository. Your lens is **<lens mandate>** — e.g. for a correctness lens: logic errors, wrong results, unhandled edge cases, crashes, race conditions, broken invariants; for a security/robustness lens: injection, auth/authz gaps, unsafe input handling, secret exposure, resource leaks, unchecked failure paths. Hunt **bugs**, not style or naming — a maintainability issue counts only if it is a latent bug (e.g. duplicated logic that has already drifted out of sync).
 >
-> Review the whole repo, cold. You have no knowledge of any other review or any prior findings. Do not read the `.bugreview/` directory — it is workspace bookkeeping, not project code.
+> Review the whole repo, cold. You have no knowledge of any other review or any prior findings. Do not read the `.claude/bugreview/` directory — it is workspace bookkeeping, not project code.
 >
 > For each finding, record: a short stable **id**, **location** (`path:line`), **severity** (critical / high / medium / low — see scale), a one-line **description**, **why it matters**, the **conditions** under which it goes wrong (concrete inputs/states, so it can be verified), and a **suggested direction** for a fix (not an implementation). Prefer precise, checkable findings over speculation; if you're unsure something is real, include it but rate it low and say what you're unsure about.
 >
-> Write the findings to `.bugreview/lenses/<lens>.md` in the format in `workspace.md`. Then return a summary: counts per severity and the one-line description of each critical/high finding.
+> Write the findings to `.claude/bugreview/lenses/<lens>.md` in the format in `workspace.md`. Then return a summary: counts per severity and the one-line description of each critical/high finding.
 
 If your harness's reviewer can't write the file, have it return the findings and let the orchestrator write the lens file.
 
 ## Verifier
 
-**Input:** a batch of candidate findings (from `.bugreview/candidates.md`), the repo, the build/test command if any.
-**Output:** writes per-finding verdicts + evidence under `.bugreview/verification/`; returns a verdict summary.
+**Input:** a batch of candidate findings (from `.claude/bugreview/candidates.md`), the repo, the build/test command if any.
+**Output:** writes per-finding verdicts + evidence under `.claude/bugreview/verification/`; returns a verdict summary.
 
 Brief to give it:
 
@@ -45,7 +45,7 @@ Brief to give it:
 >
 > Return one verdict per finding: **verified** (with the evidence and which method), **unverified** (you couldn't confirm or deny — say what you tried), or **refuted** (you showed it isn't a bug — say why). Be honest; an unverified verdict is more useful than a guessed one. If you confirm a clearly related bug the review missed, you may add it, held to the same evidence bar — but your primary job is this candidate set, not a fresh hunt.
 >
-> Reproduction must not change the repository: write scratch files and tests only under `.bugreview/` or a temp dir; if a repro needs a file inside the project tree to run, delete it afterward and confirm the tree is clean. Write your evidence to `.bugreview/verification/` per `workspace.md`.
+> Reproduction must not change the repository: write scratch files and tests only under `.claude/bugreview/` or a temp dir; if a repro needs a file inside the project tree to run, delete it afterward and confirm the tree is clean. Write your evidence to `.claude/bugreview/verification/` per `workspace.md`.
 
 ## Parallelization
 
@@ -67,4 +67,4 @@ What you must **not** change, in any brief — these keep the report honest:
 - **Independence.** Lenses never see each other's findings; a Verifier never verifies a finding it produced.
 - **Role boundaries.** Reviewers hunt and describe, they don't fix; Verifiers substantiate the candidate set, they don't expand into a fresh review or a fix.
 - **Non-mutation.** No subagent leaves the repo's tracked files changed.
-- **Output contracts.** Each subagent writes its designated `.bugreview/` file in the `workspace.md` format and returns the expected summary.
+- **Output contracts.** Each subagent writes its designated `.claude/bugreview/` file in the `workspace.md` format and returns the expected summary.

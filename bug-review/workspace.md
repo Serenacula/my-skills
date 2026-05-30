@@ -1,13 +1,13 @@
 # Workspace, formats, and the report
 
-All review state lives in `.bugreview/` at the repo root. It holds the per-lens findings, the merged candidate set, the verification evidence, and the final report. It exists so the review survives a compaction or interruption and can be resumed without re-running finished work, and so the orchestrator has the material to compile the report.
+All review state lives in `.claude/bugreview/` at the repo root. It holds the per-lens findings, the merged candidate set, the verification evidence, and the final report. It exists so the review survives a compaction or interruption and can be resumed without re-running finished work, and so the orchestrator has the material to compile the report.
 
-Keep `.bugreview/` out of version control so it never lands in a commit or dirties the tree. Prefer `.git/info/exclude` (local, doesn't modify the tracked `.gitignore`). This skill never commits anything itself.
+Keep `.claude/bugreview/` out of version control so it never lands in a commit or dirties the tree. Prefer `.git/info/exclude` (local, doesn't modify the tracked `.gitignore`). This skill never commits anything itself.
 
 ## Directory layout
 
 ```
-.bugreview/
+.claude/bugreview/
   status.md                 phase, lenses run, config, state
   lenses/
     correctness.md          one file per lens — raw findings
@@ -70,7 +70,7 @@ The merged set the Verifiers work from. Each candidate carries which lens(es) ra
 # C-07 — verdict: verified (reproduced)
 
 - method: reproduced
-- evidence: wrote .bugreview/verification/c07_repro_test.rs exercising parse() on
+- evidence: wrote .claude/bugreview/verification/c07_repro_test.rs exercising parse() on
   "a\nb" (no trailing newline); observed 1 record returned, expected 2.
   command: `cargo test --test c07_repro` → FAILED (assertion: 1 == 2)
 - severity (confirmed): high
@@ -129,7 +129,7 @@ Brief, so they aren't re-raised.
 
 ## Resumption
 
-On invocation, if `.bugreview/status.md` exists with `state: running`, resume from `phase`:
+On invocation, if `.claude/bugreview/status.md` exists with `state: running`, resume from `phase`:
 
 - `phase: review` — run any lens whose `lenses/<lens>.md` is missing; skip those already written. When all lenses are present, merge into `candidates.md` and advance.
 - `phase: verify` — verify only candidates without a `verification/<id>.md`; skip those already done.
