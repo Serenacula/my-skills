@@ -2,7 +2,7 @@
 
 Three distinct roles. The Reviewer runs once per iteration (its run on iteration N is the independent re-review of N-1). The Planner and Implementer run once per iteration when there is work to do.
 
-Spawn each as a fresh subagent every time. Never continue a previous subagent across phases — fresh context per phase is the point. Suggested `subagent_type`: a read-only explorer for the Reviewer (it must not edit), `general-purpose` for the Planner and Implementer.
+Spawn each as a fresh subagent every time. Never continue a previous subagent across phases — fresh context per phase is the point. Suggested `subagent_type`: `general-purpose` for all three. The Reviewer's read-only constraint is enforced by its **brief** ("do not edit any file"), not by picking an excerpt-reading explorer agent — those skim excerpts and miss content past their read window, which is the opposite of what a thorough review needs. If your harness has a genuine full-file read-only agent, that's fine for the Reviewer; do not use a lightweight code-locator agent for it.
 
 The briefs below are a baseline, not a script — see "Adapting the briefs" at the end for what you may change and what you must not.
 
@@ -31,7 +31,7 @@ Brief to give it:
 >
 > Write the findings to `.bugloop/iteration-NN/review.md` in the format in `state.md`. Then return to me a summary: counts per severity and the one-line description of each critical/high finding.
 
-The Reviewer must **not** edit files. If your harness's read-only agent can't write the review file, have it return the findings and let the orchestrator write `review.md`.
+The Reviewer must **not** edit project files. If you used a strictly read-only agent that can't write even the review file, have it return the findings and let the orchestrator write `review.md`.
 
 ## Planner
 
@@ -40,9 +40,9 @@ The Reviewer must **not** edit files. If your harness's read-only agent can't wr
 
 Brief to give it:
 
-> Here are the findings from an independent review (`review.md`). Produce an ordered fix plan that resolves every finding at or above **<block severity>**, plus any lower-severity finding that is cheap and safe to fix in the same area. Do not invent new scope or refactor beyond what the findings justify.
+> Here are the findings from an independent review (`review.md`). Produce an ordered fix plan that resolves every finding at or above **<block severity>**, plus any lower-severity finding that is cheap and safe to fix in the same area **and genuinely worth fixing**. Do not invent new scope or refactor beyond what the findings justify. A finding the review itself calls borderline, minor, or speculative doesn't earn a code change just because it's on the list — leave it as residual and say so rather than churning the diff for it.
 >
-> For each plan step: the **finding id(s)** it addresses, the **files** it touches, the **change** in concrete terms, and any **risk** or test that should confirm it. Order steps so dependencies and the riskiest changes come first. If two findings conflict or a finding can't be fixed without a decision the review doesn't settle, flag it explicitly rather than guessing.
+> For each plan step: the **finding id(s)** it addresses, the **files** it touches, the **change** in concrete terms, and any **risk** or test that should confirm it. When the review's suggested direction offered more than one approach, or the fix is non-trivial, note **which approach you chose and one line on why** — so the decision is visible and reproducible instead of buried in the diff. Order steps so dependencies and the riskiest changes come first. If two findings conflict or a finding can't be fixed without a decision the review doesn't settle, flag it explicitly rather than guessing.
 >
 > Write the plan to `.bugloop/iteration-NN/plan.md` per `state.md`.
 
@@ -64,6 +64,8 @@ Brief to give it:
 
 A halt from the Implementer (unfixable tests, plan contradicts the actual code) bubbles straight up to the user — see SKILL.md "When to interrupt."
 
+**Test-less targets — build the harness once, don't re-improvise it.** When the repo has no discoverable suite, the trap is having each Implementer reinvent an ad-hoc validation scaffold (temp sandboxes, fakes, manual exercising) every pass — slow, unauditable, and the orchestrator has to take the Implementer's word that the cases ran. Instead, on the **first** Implementer pass, brief it to write and commit a small persistent validation script (e.g. `tests/run.sh`) that exercises the fixes and exits non-zero on failure, and to treat that script as the test command from then on. Each later pass *extends* that script with cases for its own findings rather than rebuilding one. Validation becomes incremental, committed, and re-runnable — and the orchestrator can run it directly to confirm a reported green. If you adopt this, record the script path as `test_command` in `status.md` so resume and later passes use it.
+
 ## What the orchestrator does between phases
 
 - After **Review**: read the returned summary (and `review.md` if needed for the cross-iteration comparison). Decide terminate / interrupt / continue.
@@ -77,6 +79,7 @@ Keep the orchestrator's own reading minimal — summaries and the cross-iteratio
 For a large repo, a phase can be several subagents instead of one (see "Scaling out a phase" in SKILL.md). The role rules and invariants are unchanged; you're just splitting the work and merging the result.
 
 - **Reviewers in parallel.** Give each one a defined slice (a set of directories, a module, or a concern like "security across the whole repo") and tell it to stay in its slice so coverage doesn't overlap or gap. Each is still cold — repo only, no prior review or changes. As they return, merge their findings into a single `review.md`: concatenate, renumber ids so they're unique, and de-duplicate anything two reviewers both caught. The severity summary you act on is over the merged set.
+  - **Redundant reviewers to fight the coverage lottery.** A single LLM review is non-deterministic in what it notices — one pass can miss a real bug that's right there in the code. Beyond slicing for *size*, you can run two or three reviewers over the **same full scope** and merge, so a finding only one of them catches still lands. This is most valuable on **iteration 1**, where the first finding set is often incomplete and everything downstream keys off it; later iterations get a second look "for free" via the next cold re-review. It costs tokens, so spend it where coverage matters most (small or high-stakes targets on the first pass) rather than every iteration. Treat the first iteration's findings as a likely-incomplete floor, not a complete inventory.
 - **Implementers in parallel.** Only safe across non-overlapping files. Partition `plan.md` into independent batches by area and hand each batch to its own Implementer, or keep it serial if steps share code. Never let two Implementers edit the same file in the same pass. **Committing is the catch:** several subagents sharing one working tree cannot commit concurrently — they race on `.git/index.lock`, and partitioning by file does not help because the index is shared. So do *not* have parallel Implementers each run their own commit. Pick one of: (a) implementers make changes and run tests but do **not** commit; once all have returned green, the orchestrator runs the test suite once and makes a single commit; or (b) give each Implementer its own git worktree so the index isn't shared. Default to (a) — it's simpler and keeps the commit history one-per-pass. Merge their reports into one `implementation.md`.
 - **Planner.** Usually one. If you split it by area, concatenate the partial plans into a single ordered `plan.md` and reconcile any steps that touch shared files so the Implementer phase can partition cleanly.
 
@@ -86,7 +89,7 @@ Merging the parallel outputs into the one per-phase artifact is orchestrator coo
 
 The briefs above are a starting point. The orchestrator may, and should, tailor a subagent's prompt whenever it would make the phase land better — the orchestrator is the only component that has seen the repo's shape and the loop's history, so it's best placed to sharpen the next brief. Reasons to adjust:
 
-- **Fit the repo.** Inject the language/framework, the actual test command, build quirks, the areas that matter most, conventions the subagent should follow. A brief that names `src/parser.rs` and `cargo test` beats a generic one.
+- **Fit the repo.** Inject the language/framework, the actual test command, build quirks, the areas that matter most, conventions the subagent should follow. A brief that names `src/parser.rs` and `cargo test` beats a generic one. **One caution for the Reviewer specifically:** stick to durable, factual context (language, test command, hot areas, conventions). Don't describe what the code is *supposed* to do or what "correct" looks like — that biases a cold review toward confirming your mental model instead of finding where reality diverges, and if you paste the same intent paragraph into every iteration's Reviewer it becomes a soft shared-context channel across passes. Let the Reviewer infer intent from the code and tests; if behavior genuinely can't be inferred, point it at the spec/README rather than narrating the intended behavior yourself.
 - **Respond to the loop's history.** If a finding keeps recurring, tell the next Reviewer to scrutinize that area and confirm whether the prior fix actually holds. If the Implementer halted on an environment issue, tell the next one how to work around it. If reviews are noisy with low-value nits, tighten the severity guidance or narrow the scope for a pass.
 - **Unblock a stuck subagent.** Re-brief with more context, a tighter scope, a smaller bite of the plan, or an explicit constraint — before deciding the situation is an interrupt. Re-briefing is the orchestrator's first lever; interrupting the user is the next one.
 - **Apply the user's configuration.** Fold in the chosen scope, block severity, and any focus the user asked for.

@@ -48,7 +48,7 @@ Check these before starting the loop. Each phase commits, so the target repo mus
 
 1. **It is a git repository.** If not, stop and offer to `git init` — the loop relies on per-pass commits as checkpoints. Do not run the loop without git.
 2. **The working tree is clean.** Run `git status`. If there are uncommitted changes, stop and ask the user to commit or stash first, so the loop's commits stay isolated and revertable.
-3. **Tests are discoverable.** Identify how to run the test suite (e.g. `cargo test`, `npm test`, `pytest`). If you cannot find one, tell the user — the loop will still run but cannot use tests as a gate, which weakens the "clean" signal. Ask whether to proceed test-less or pause.
+3. **Tests are discoverable.** Identify how to run the test suite (e.g. `cargo test`, `npm test`, `pytest`). If you cannot find one, tell the user — the loop will still run but cannot use tests as a gate, which weakens the "clean" signal. Ask whether to proceed test-less or pause. If you do run test-less, don't let each Implementer reinvent throwaway validation every pass — have the first pass commit a persistent validation script and later passes extend it (see "Test-less targets" in `subagents.md`).
 4. **The suite is green at the start.** If you found a test command, run it once before the loop to establish a baseline. If it's already red on the clean tree, stop and tell the user *which* tests fail — do not start the loop. Otherwise the first Implementer inherits pre-existing failures it didn't cause, and will either halt in confusion or wander outside its plan trying to fix them. Record the baseline result (e.g. `green — 48 passed`) in `status.md`.
 
 ## When the user invokes this skill
@@ -89,11 +89,22 @@ A phase doesn't have to be one subagent. When a single subagent would be stretch
 
 However you fan out, the phase still produces the one artifact the next phase expects (`review.md`, `plan.md`, `implementation.md`) and still respects the invariants. Merging the parallel results into that artifact is the orchestrator's job — a coordination task, not "doing the work." See `subagents.md` for the mechanics.
 
+### Scaling down for small targets
+
+The full machinery — broad scope, five fix passes, multiple cold reviews — is disproportionate for a small target like a single script or a few hundred lines. Match the effort to the target. The invariants don't change (independence, role boundaries, git safety, no faked clean), but the dials should:
+
+- **Fewer iterations.** A `max iterations` of 2–3 is plenty for a small target; convergence is usually fast and the cap is just a backstop.
+- **Tighter scope.** Default to correctness (and security if it handles input) rather than full broad scope — maintainability findings on a 150-line script are mostly noise that keep the loop spinning.
+- **No fan-out.** A single Reviewer/Planner/Implementer per phase. The one exception worth the tokens is a redundant first-iteration review on a high-stakes small target, to beat the coverage lottery (see `subagents.md`).
+- **Proportionate reporting.** Still give the final status report, but keep it short.
+
+When the user points the loop at something small, say in your one-line setup that you're running a scaled-down configuration and what it is, so the defaults aren't a surprise.
+
 ## Termination
 
 The loop ends in exactly one of three ways, and you must say which:
 
-- **Solid** — a fresh review (confirmed by a second independent review when any fix pass ran) found nothing at or above the block severity. The strongest outcome.
+- **Solid** — a fresh review (confirmed by a second independent review when any fix pass ran) found nothing at or above the block severity. The strongest outcome. **Solid means "no blocking findings," not "pristine"** — there will usually be medium/low findings still on the table. Don't let "solid" read as "done": state the residual count on the same line (e.g. "solid — 0 high, 2 medium and 6 low still open").
 - **Cap reached** — `max iterations` fix passes ran and the latest review still has blocking findings. Report the remaining findings so the user can decide whether to raise the cap or intervene.
 - **Halt** — a phase hit something it can't resolve (tests unfixable, plan contradicts reality, external setup missing). Surface specifics and stop; do not loop past a halt hoping it clears.
 
@@ -101,7 +112,7 @@ The loop ends in exactly one of three ways, and you must say which:
 
 However the loop ends, close with a written status report to the user — this is the payoff of the whole run, so make it genuinely informative, not a one-liner. Draw it from the per-iteration `review.md`/`implementation.md` files and `log.md`; you don't need to re-read source. Cover:
 
-- **Outcome** — solid / cap reached / halted, in one line, with how many fix passes ran.
+- **Outcome** — solid / cap reached / halted, in one line, with how many fix passes ran **and the residual finding count** (e.g. "solid after 2 passes — 2 medium, 6 low still open"). Never report a bare "solid" that could be misread as zero findings.
 - **Fixed** — the bugs that were found and actually fixed, grouped or listed with a one-line description each and the severity they were rated. The user should be able to see what got better without reading the diffs.
 - **Outstanding** — anything still open: blocking findings left unfixed at the cap, findings a phase couldn't resolve, and residual lower-severity findings the loop reported but deliberately didn't chase. Say why each is still open (below block severity / cap hit / halted on it).
 - **Things to know** — anything the user should be aware of: risky or wide-reaching changes, places a fix was a workaround rather than a real solution, recurring findings, test-suite gaps that weakened the signal, decisions a subagent flagged as needing the user.
