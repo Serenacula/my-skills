@@ -115,7 +115,7 @@ However the loop ends, close with a written status report to the user — this i
 - **Outcome** — solid / cap reached / halted, in one line, with how many fix passes ran **and the residual finding count** (e.g. "solid after 2 passes — 2 medium, 6 low still open"). Never report a bare "solid" that could be misread as zero findings.
 - **Fixed** — the bugs that were found and actually fixed, grouped or listed with a one-line description each and the severity they were rated. The user should be able to see what got better without reading the diffs.
 - **Outstanding** — anything still open: blocking findings left unfixed at the cap, findings a phase couldn't resolve, and residual lower-severity findings the loop reported but deliberately didn't chase. Say why each is still open (below block severity / cap hit / halted on it).
-- **Things to know** — anything the user should be aware of: risky or wide-reaching changes, places a fix was a workaround rather than a real solution, recurring findings, test-suite gaps that weakened the signal, decisions a subagent flagged as needing the user.
+- **Things to know** — anything the user should be aware of: risky or wide-reaching changes, places a fix was a workaround rather than a real solution, recurring findings, test-suite gaps that weakened the signal, decisions a subagent flagged as needing the user, and any non-obvious approach choices the Planners recorded in `plan.md` (which fork they took and why) — otherwise that intent is lost to anyone who only reads this report.
 - **Commits** — the commit hash per fix pass, so the user can review or revert any individual pass.
 
 If the run halted or was interrupted, lead with what blocked it and what you'd need from the user to continue.

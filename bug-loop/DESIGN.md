@@ -313,6 +313,13 @@ workspace directory) carry over unchanged to the new path. This doc and the skil
 use `.claude/bugloop/` throughout; the original `.bugloop/` name is recorded here for
 provenance, since earlier entries (E4, E5) describe changes that landed under the old name.
 
+### E9 — Surface Planner approach choices in the final report
+A follow-up review caught a loose end from E5/#5: the Planner now records which approach it
+took and why, inline in `plan.md`, but the Final Report's "Things to know" never said to
+surface that — so for anyone who reads only the report, the intent vanished. Added one
+clause to the "Things to know" bullet: include any non-obvious approach choices the Planners
+recorded. Closes the loop on E5/#5 — the decision is now captured *and* delivered.
+
 ---
 
 ## 5. Open questions / deferred decisions
