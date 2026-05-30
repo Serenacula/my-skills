@@ -112,47 +112,90 @@ neither alone is sufficient.
 
 ## 4. Evolution log
 
-Chronological record of intent. Early entries are reconstructed from commit messages and
-diffs (the originating design conversations weren't captured); the last two entries come
-from the conversation that produced them and so include the rejected/deferred options.
+Chronological record of intent. Every entry is sourced from the conversation that
+produced it: E1–E4 from the original design session (2026-05-29, transcript
+`d97e8e15`), E5–E6 from the review-and-hardening session (`59614e91`). Where a change
+was driven by something the user explicitly asked for, that's noted as the intent —
+those are the decisions most worth preserving, because the *what* in the diff doesn't
+reveal them.
 
 ### E1 — Initial skill (`ca2532c`, root)
-The root commit created the skill: the four-phase loop (review → plan → implement →
-re-review), the independence rule, the orchestrator/subagent split, git safety, the
-severity-gated termination with a hard cap, and the `.bugloop/` state files for
-resumption. This is the foundational design — everything since refines it.
+The user's brief was concrete and is worth quoting as the seed of everything: *"use a
+sub-agent to review a repo for bugs, then a subagent to create a plan to fix those bugs,
+then a subagent to implement the plan, then another subagent to review the code for bugs
+again, and keep the loop going until it is solid."* The root commit turned that into the
+four-phase loop, the independence rule, the orchestrator/subagent split, git safety, the
+severity-gated termination with a hard cap, and the `.bugloop/` state files.
+
+Design decisions made during the build (some proposed and confirmed, some asked for
+mid-stream), with their reasoning:
+
+- **Severity-gated termination, not finding-count.** A broad-scope review never reaches
+  zero findings, so "until solid" had to mean "no findings at/above a block severity,"
+  with a hard iteration cap as the backstop. This is what makes "keep going until solid"
+  actually terminate.
+- **Per-pass tests + commits.** Tests gate each commit; each pass is a revertable
+  checkpoint. (The "until solid" framing also seeded the "clean" language that E5 later
+  had to walk back — *solid* never meant *zero findings*, but the early wording blurred
+  that.)
+- **The orchestrator never does the work itself**, with **one exception: diagnosing the
+  loop's own health.** This wasn't in the first draft — the user added it as two
+  follow-up points during the build, and it became the "Orchestrator role and when to
+  interrupt" section. The orchestrator may read across iterations purely to *decide*
+  (stagnation, oscillation, a stuck subagent) and has the duty to pause and tell the user
+  the moment continuing won't help.
+- **Read-only explorer assumption.** The initial write assumed the harness had a
+  read-only "explorer" subagent for reviews. This assumption was flagged even at creation
+  and proved wrong in the field — corrected in E6.
 
 ### E2 — Adapting the briefs (`7fb81b1`)
-Added "Adapting the briefs" to `subagents.md`: the orchestrator may tailor a subagent's
-prompt to fit the repo (language, test command, hot areas), respond to the loop's
-history (a recurring finding, a known workaround), unblock a stuck subagent, and fold in
-user config — **as long as it never crosses** independence, role boundaries, or output
+Prompted directly by the user: *"it's probably also worth giving the orchestrator some
+power to adjust the prompts of the subagents if it feels necessary or would be helpful."*
+The first draft had said, in effect, "don't improvise the briefs" — too rigid. Added the
+"Adapting the briefs" section to `subagents.md`: the orchestrator may tailor a subagent's
+prompt to fit the repo (language, test command, hot areas), respond to the loop's history
+(a recurring finding, a known workaround), unblock a stuck subagent, and fold in user
+config — **as long as it never crosses** independence, role boundaries, or output
 contracts.
 
 *Intent:* give the orchestrator a concrete, bounded lever to fit each phase to the repo.
 Re-briefing a subagent is its first move before escalating to interrupting the user; the
 invariants mark the line tailoring must not cross. This latitude was generalised into the
-stated "judgment over procedure" principle shortly after (E3).
+stated "judgment over procedure" principle immediately after (E3).
 
 ### E3 — Judgment over procedure, made explicit (`33acb74`)
-A small docs change to `SKILL.md` adding the "Judgment over procedure" framing:
-**adaptable defaults, not rails.** The four-phase loop, independence, and git-safety are
-firm invariants; iteration counts, severity thresholds, how a phase is briefed, when to
-commit, and how much to report are explicitly the orchestrator's judgment calls.
+Prompted by the user, and this is the load-bearing rationale for the skill's whole tone,
+so it's worth recording verbatim: *"I'd like to make sure the orchestrator has the
+freedom to be flexible. It will generally be at least sonnet, and models generally
+perform worse when overly prescribed, so I'd like to avoid locking it down too much. It
+has the responsibility to make judgement calls and adjust the task as it sees fit."*
 
-*Intent:* the orchestrator has seen the repo and the loop's history, so it's best placed
-to make those calls. Over-specifying procedure would make the skill brittle across the
-range of repos it has to handle. (E2 had already opened brief-tailoring; this entry
-generalised that stance into a stated principle.)
+The change added the "Judgment over procedure" section to `SKILL.md` and softened the
+loop's tone from a numbered procedure (`iteration += 1`, "go to step 1") to "here's the
+default shape, adapt it." It also isolated the four genuinely load-bearing invariants in
+one place so they stand apart from the adjustable mechanics.
+
+*Intent:* the reason is **not** merely that fixed procedure is brittle across repos — it's
+a deliberate stance that **a capable model (Sonnet or better) performs worse when
+over-prescribed**, so the skill should hand it judgment and protect only the few things
+the loop genuinely can't survive losing. This is the principle that should govern any
+future edit: when tempted to add a rule, check whether you're constraining something
+load-bearing or just over-specifying something the orchestrator should decide. (E2 had
+already opened brief-tailoring; this generalised that stance into a stated principle.)
 
 ### E4 — Parallel fan-out (`8838266`)
-Allowed a phase to run as several subagents in parallel for large repos ("Scaling out a
-phase"): slice Reviewers by area/concern, partition Implementers across non-overlapping
-files, merge results back into the single per-phase artifact.
+Prompted by the user: *"I'd also like to explicitly give it permission to use multiple
+subagents where it thinks it would be helpful, such as in larger projects."* Allowed a
+phase to run as several subagents in parallel ("Scaling out a phase"): slice Reviewers by
+area/concern, partition Implementers across non-overlapping files, merge results back into
+the single per-phase artifact.
 
-*Intent:* scale to big codebases without abandoning the invariants. Crucially, merging
-the parallel outputs is framed as orchestrator **coordination**, not "doing the work" —
-the same as reading one subagent's summary, just stitched — so it doesn't violate 2.2.
+*Intent:* scale to big codebases without abandoning the invariants — and, consistent with
+E3, framed as a *permission and judgment call* ("use your judgment on when it earns its
+keep"), not a mandate. Crucially, merging the parallel outputs is orchestrator
+**coordination**, not "doing the work" — the same as reading one subagent's summary, just
+stitched — so it doesn't violate 2.2. (The original fan-out text carried the
+"distinct files, no race" commit advice that E5 later corrected.)
 
 ### E5 — Review-driven hardening (`af5d6bf`)
 A structured self-review of the skill surfaced nine issues. Acted on most; deliberately
