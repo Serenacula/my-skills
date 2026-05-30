@@ -116,15 +116,11 @@ Chronological record of intent. Early entries are reconstructed from commit mess
 diffs (the originating design conversations weren't captured); the last two entries come
 from the conversation that produced them and so include the rejected/deferred options.
 
-### E1 — Judgment over procedure (`33acb74`, initial)
-The root commit created the skill already framed as **adaptable defaults, not rails**.
-The four-phase loop, independence, and git-safety are firm invariants; iteration counts,
-severity thresholds, how a phase is briefed, when to commit, and how much to report are
-explicitly the orchestrator's judgment calls.
-
-*Intent:* the orchestrator has seen the repo and the loop's history, so it's best placed
-to make those calls. Over-specifying procedure would make the skill brittle across the
-range of repos it has to handle.
+### E1 — Initial skill (`ca2532c`, root)
+The root commit created the skill: the four-phase loop (review → plan → implement →
+re-review), the independence rule, the orchestrator/subagent split, git safety, the
+severity-gated termination with a hard cap, and the `.bugloop/` state files for
+resumption. This is the foundational design — everything since refines it.
 
 ### E2 — Adapting the briefs (`7fb81b1`)
 Added "Adapting the briefs" to `subagents.md`: the orchestrator may tailor a subagent's
@@ -133,11 +129,23 @@ history (a recurring finding, a known workaround), unblock a stuck subagent, and
 user config — **as long as it never crosses** independence, role boundaries, or output
 contracts.
 
-*Intent:* make the "judgment" of E1 concrete and bounded. Re-briefing a subagent is the
-orchestrator's first lever before escalating to interrupting the user; the invariants
-mark the line tailoring must not cross.
+*Intent:* give the orchestrator a concrete, bounded lever to fit each phase to the repo.
+Re-briefing a subagent is its first move before escalating to interrupting the user; the
+invariants mark the line tailoring must not cross. This latitude was generalised into the
+stated "judgment over procedure" principle shortly after (E3).
 
-### E3 — Parallel fan-out (`8838266`)
+### E3 — Judgment over procedure, made explicit (`33acb74`)
+A small docs change to `SKILL.md` adding the "Judgment over procedure" framing:
+**adaptable defaults, not rails.** The four-phase loop, independence, and git-safety are
+firm invariants; iteration counts, severity thresholds, how a phase is briefed, when to
+commit, and how much to report are explicitly the orchestrator's judgment calls.
+
+*Intent:* the orchestrator has seen the repo and the loop's history, so it's best placed
+to make those calls. Over-specifying procedure would make the skill brittle across the
+range of repos it has to handle. (E2 had already opened brief-tailoring; this entry
+generalised that stance into a stated principle.)
+
+### E4 — Parallel fan-out (`8838266`)
 Allowed a phase to run as several subagents in parallel for large repos ("Scaling out a
 phase"): slice Reviewers by area/concern, partition Implementers across non-overlapping
 files, merge results back into the single per-phase artifact.
@@ -146,7 +154,7 @@ files, merge results back into the single per-phase artifact.
 the parallel outputs is framed as orchestrator **coordination**, not "doing the work" —
 the same as reading one subagent's summary, just stitched — so it doesn't violate 2.2.
 
-### E4 — Review-driven hardening (`af5d6bf`)
+### E5 — Review-driven hardening (`af5d6bf`)
 A structured self-review of the skill surfaced nine issues. Acted on most; deliberately
 left one to judgment. The concrete fixes:
 
@@ -189,7 +197,7 @@ left one to judgment. The concrete fixes:
    fixed, outstanding, things-to-know, commits) and stopped describing the end state as
    the codebase coming back "clean" (it comes back *below block severity*).
 
-### E5 — Field-feedback refinements (`9f2c102`)
+### E6 — Field-feedback refinements (`9f2c102`)
 After a real run against a ~150-line bash script, the test model wrote a meta-review.
 Its points, and how each was handled:
 
