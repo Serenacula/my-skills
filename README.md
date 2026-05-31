@@ -1,26 +1,6 @@
 # my-skills
 
-A collection of [Claude Code](https://claude.com/claude-code) skills I use. Each top-level directory is one skill, and each skill is driven by its `SKILL.md` (plus supporting docs).
-
-## What's a skill?
-
-A skill is a self-contained instruction set Claude Code loads on demand. When a request matches a skill's `description`, Claude invokes it and follows the procedure in its `SKILL.md`. Skills let you package a repeatable workflow — a review process, a planning pipeline, a CLI's usage rules — so Claude runs it consistently instead of improvising each time.
-
-## Installing
-
-Clone the repo, then make the skills available to Claude Code. Skills live under `~/.claude/skills/` (global) or `.claude/skills/` inside a project.
-
-```bash
-git clone https://github.com/Serenacula/my-skills.git
-```
-
-Then either symlink the whole collection:
-
-```bash
-ln -s "$(pwd)/my-skills" ~/.claude/skills/my-skills
-```
-
-or copy individual skills you want into `~/.claude/skills/`.
+A collection of [Claude Code](https://claude.com/claude-code) skills I use.
 
 ## Skills
 
